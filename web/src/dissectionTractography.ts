@@ -58,24 +58,22 @@ export function bundleForQuality(bundle: DissectionBundle, quality: BundleQualit
 }
 // Conservative CPU + GPU + parsing estimate, not a measured browser memory value.
 export const estimatedBundleMemory = (b: DissectionBundle) => 3 * (b.vertices * 40 + b.triangles * 12);
-export function canSelectBundle(current: DissectionBundle[], next: DissectionBundle, loadedGeometryBytes: Record<string, number> = {}) {
+export const BUNDLE_MEMORY_WARNING_BYTES = 1.5 * 1024 ** 3;
+export function estimatedSelectionMemory(current: DissectionBundle[], loadedGeometryBytes: Record<string, number> = {}) {
   return current.reduce((sum, b) => {
     const bytes = loadedGeometryBytes[bundleKey(b)];
     // Loaded arrays are counted exactly; GPU residency and margin remain estimates.
     const estimate = Number.isSafeInteger(bytes) && bytes > 0 ? Math.max(bytes * 3, 1024 ** 2) : estimatedBundleMemory(b);
     return sum + estimate;
-  }, estimatedBundleMemory(next)) <= 1.5 * 1024 ** 3;
+  }, 0);
 }
-export function selectBundleCollection(bundles: DissectionBundle[], selected: string[], collection: string, visible: boolean, loadedGeometryBytes: Record<string, number> = {}) {
-  if (!visible) return { selected: selected.filter((key) => !bundles.some((b) => b.collection === collection && bundleKey(b) === key)), skipped: 0 };
-  const active = bundles.filter((b) => selected.includes(bundleKey(b)));
-  const next = [...selected];
-  let skipped = 0;
+export function selectBundleCollection(bundles: DissectionBundle[], selected: string[], collection: string, visible: boolean) {
+  const next = new Set(selected);
   for (const bundle of bundles) {
-    if (bundle.collection !== collection || selected.includes(bundleKey(bundle))) continue;
-    if (canSelectBundle(active, bundle, loadedGeometryBytes)) { active.push(bundle); next.push(bundleKey(bundle)); }
-    else skipped++;
+    if (bundle.collection !== collection) continue;
+    if (visible) next.add(bundleKey(bundle));
+    else next.delete(bundleKey(bundle));
   }
-  return { selected: next, skipped };
+  return [...next];
 }
 import { bradiphoSpecimen, type BradiphoSpecimenId } from "./bradiphoSpecimens";

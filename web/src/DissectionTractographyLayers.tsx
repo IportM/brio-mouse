@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import { useThree } from "@react-three/fiber";
 import { DoubleSide, Mesh, MeshLambertMaterial, type Group, type Material } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Eye, EyeOff } from "lucide-react";
 import { LayeredAtlasRenderer } from "./SceneSupport";
-import { bundleGeometryBytes, compactBundleColors, withBundleLoadSlot } from "./dissectionBundleResources";
-import { bundleKey, bundleForQuality, bundlePreviewWithinSource, canSelectBundle, selectBundleCollection, validDissectionBundle, type DissectionBundle, type BundleQuality } from "./dissectionTractography";
+import { bundleGeometryBytes, compactBundleColors, createBundleSceneCache, withBundleDecodeSlot, withBundleLoadSlot } from "./dissectionBundleResources";
+import { BUNDLE_MEMORY_WARNING_BYTES, bundleKey, bundlePreviewWithinSource, estimatedSelectionMemory, selectBundleCollection, validDissectionBundle, type DissectionBundle } from "./dissectionTractography";
 import { bradiphoEndpoint, bradiphoSpecimen } from "./bradiphoSpecimens";
 
 function dispose(scene: Group) {
@@ -14,9 +14,10 @@ function dispose(scene: Group) {
   materials.forEach((m) => m.dispose());
 }
 export function useDissectionTractography(specimen: string) {
-  const [sources, setBundles] = useState<DissectionBundle[]>([]);
-  const [quality, setQuality] = useState<BundleQuality>("preview");
-  const bundles = useMemo(() => sources.map((bundle) => bundleForQuality(bundle, quality)), [sources, quality]);
+  const cache = useMemo(() => createBundleSceneCache(dispose), [specimen]);
+  // Child cleanup returns its scenes first, including during StrictMode effect replay.
+  useEffect(() => () => { queueMicrotask(() => cache.clear()); }, [cache]);
+  const [bundles, setBundles] = useState<DissectionBundle[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [collection, setCollection] = useState("");
   const [opacity, setOpacity] = useState(1), [through, setThrough] = useState(false);
@@ -50,42 +51,39 @@ export function useDissectionTractography(specimen: string) {
     if (next === collection || !bundles.some((bundle) => bundle.collection === next)) return;
     setCollection(next); setSelected([]); setStatuses({}); setError("");
   };
-  const changeQuality = (next: BundleQuality) => {
-    if (next === quality) return;
-    setQuality(next); setSelected([]); setStatuses({}); setGeometryBytes({}); setError("");
-  };
-  const active = bundles.filter((b) => selected.includes(bundleKey(b)));
+  const active = useMemo(() => {
+    const keys = new Set(selected);
+    return bundles.filter((bundle) => keys.has(bundleKey(bundle)));
+  }, [bundles, selected]);
   const toggle = (bundle: DissectionBundle) => {
     const key = bundleKey(bundle);
     if (selected.includes(key)) {
-      setSelected(selected.filter((id) => id !== key)); setError("");
+      setSelected((current) => current.filter((id) => id !== key)); setError("");
       setStatuses((current) => { const next = { ...current }; delete next[key]; return next; });
       return;
     }
-    if (!canSelectBundle(active, bundle, geometryBytes)) { setError("Estimated memory limit reached: hide a bundle before adding this one."); return; }
-    setSelected([...selected, key]); setError("");
+    setSelected((current) => current.includes(key) ? current : [...current, key]); setError("");
   };
   const setCollectionVisible = (visible: boolean) => {
-    const result = selectBundleCollection(bundles, selected, collection, visible, geometryBytes);
-    setSelected(result.selected);
-    setError(result.skipped ? `Estimated memory limit: ${result.skipped} bundle(s) could not be added.` : "");
-    if (!visible) setStatuses((current) => Object.fromEntries(Object.entries(current).filter(([key]) => result.selected.includes(key))));
+    setSelected((current) => selectBundleCollection(bundles, current, collection, visible));
+    setError("");
   };
-  return { bundles, collection, setCollection: changeCollection, quality, setQuality: changeQuality, active, selected, toggle, setCollectionVisible, opacity, setOpacity, through, setThrough, error, statuses, report, reportMemory };
+  const memoryEstimate = estimatedSelectionMemory(active, geometryBytes);
+  return { cache, bundles, collection, setCollection: changeCollection, active, selected, toggle, setCollectionVisible, opacity, setOpacity, through, setThrough, error, memoryEstimate, statuses, report, reportMemory };
 }
 type State = ReturnType<typeof useDissectionTractography>;
 export function DissectionTractographyToolbar({ state }: { state: State }) {
   if (!state.bundles.length) return <div className="dissection-bundle-toolbar"><small role={state.error ? "alert" : undefined}>{state.error || "Tractography surfaces not prepared on this installation."}</small></div>;
-  const collectionVisible = state.active.some((b) => b.collection === state.collection);
+  const collectionBundles = state.bundles.filter((b) => b.collection === state.collection);
+  const collectionVisible = collectionBundles.length > 0 && collectionBundles.every((b) => state.selected.includes(bundleKey(b)));
+  const ready = state.active.filter((b) => state.statuses[bundleKey(b)] === "Ready").length;
+  const failures = state.active.filter((b) => state.statuses[bundleKey(b)] && !["Queued...", "Loading...", "Preparing display...", "Ready"].includes(state.statuses[bundleKey(b)]));
   return <section className="dissection-bundle-toolbar" aria-label="Dissection tractography">
     <div className="dissection-bundle-heading"><strong>Tractography <small>Source surfaces</small></strong>
       <label>Collection <select aria-label="Bundle collection" value={state.collection} onChange={(e) => state.setCollection(e.currentTarget.value)}>
         {[...new Set(state.bundles.map((b) => b.collection))].map((c) => <option key={c}>{c}</option>)}
       </select></label>
-      <label>Quality <select aria-label="Bundle quality" title="Preview simplifies surfaces for navigation. Full resolution retains the original geometry. Changing quality clears the selection." value={state.quality} onChange={(e) => state.setQuality(e.currentTarget.value as BundleQuality)}>
-        <option value="preview">Preview</option><option value="full">Full resolution</option>
-      </select></label>
-      <button type="button" className="global-reset-button dissection-bundle-toggle" title={collectionVisible ? "Hide all bundles in this collection" : "Show all bundles in this collection, within the memory budget"} onClick={() => state.setCollectionVisible(!collectionVisible)}>
+      <button type="button" className="global-reset-button dissection-bundle-toggle" title={collectionVisible ? "Hide all bundles in this collection" : "Show all bundles in this collection"} onClick={() => state.setCollectionVisible(!collectionVisible)}>
         {collectionVisible ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}{collectionVisible ? "Hide all" : "Show all"}
       </button>
       <label className="dissection-bundle-opacity">Opacity <output>{Math.round(state.opacity * 100)}%</output><input className="viewer-range" type="range" aria-label="Bundle opacity" min={.1} max={1} step={.05} value={state.opacity}
@@ -94,19 +92,27 @@ export function DissectionTractographyToolbar({ state }: { state: State }) {
     </div>
     <div className="dissection-bundle-list">{state.bundles.filter((b) => b.collection === state.collection).map((b) =>
       <label key={bundleKey(b)} title={`${b.source_file}\n${b.triangles.toLocaleString("en-GB")} triangles · original vertex colors`}>
-        <input type="checkbox" aria-label={b.bundle} checked={state.selected.includes(bundleKey(b))} onChange={() => state.toggle(b)} /><span>{b.bundle}{state.quality === "preview" && b.display_quality === "full" && <small> (full)</small>}</span>
+        <input type="checkbox" aria-label={b.bundle} checked={state.selected.includes(bundleKey(b))} onChange={() => state.toggle(b)} /><span>{b.bundle}</span>
       </label>)}</div>
     {state.error && <p role="alert">{state.error}</p>}
-    {state.quality === "preview" && state.bundles.some((b) => b.collection === state.collection && b.display_quality === "full") && <small>Some previews are not prepared; those bundles use full resolution.</small>}
-    {state.quality === "preview" && state.bundles.some((b) => b.collection === state.collection && b.preview && b.preview.triangles > b.preview.target_triangles) && <small>Some previews exceed their triangle target; the memory limit still applies.</small>}
-    {state.active.map((b) => <small role="status" key={bundleKey(b)}>{b.bundle}: {state.statuses[bundleKey(b)] || "Loading..."}</small>)}
+    {state.memoryEstimate > BUNDLE_MEMORY_WARNING_BYTES && <small className="dissection-bundle-warning" role="status">High estimated memory use (~{(state.memoryEstimate / 1024 ** 3).toFixed(1)} GiB). All selected bundles remain enabled; the browser may slow down or run out of memory.</small>}
+    {state.active.length > 0 && <small role="status">{ready} / {state.active.length} bundles ready{ready + failures.length < state.active.length ? " · Loading progressively" : ""}</small>}
+    {failures.map((b) => <small role="alert" key={bundleKey(b)}>{b.bundle}: {state.statuses[bundleKey(b)]}</small>)}
   </section>;
 }
-function BundleSurface({ bundle, opacity, through, center, report, reportMemory }: { bundle: DissectionBundle; opacity: number; through: boolean; center: [number, number, number]; report: State["report"]; reportMemory: State["reportMemory"] }) {
+const BundleSurface = memo(function BundleSurface({ bundle, opacity, through, center, report, reportMemory, cache }: { bundle: DissectionBundle; opacity: number; through: boolean; center: [number, number, number]; report: State["report"]; reportMemory: State["reportMemory"]; cache: State["cache"] }) {
   const [scene, setScene] = useState<Group | null>(null);
-  const { invalidate } = useThree();
+  const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
-    const controller = new AbortController(); let prepared: Group | undefined;
+    const controller = new AbortController(); let prepared: Group | undefined, ready = false;
+    const cacheKey = `${bundle.model_url}:${bundle.bytes}`;
+    const publish = () => {
+      ready = true; reportMemory(bundleKey(bundle), bundleGeometryBytes(prepared!));
+      setScene(prepared!); report(bundleKey(bundle), "Ready"); invalidate();
+    };
+    const release = () => { controller.abort(); if (prepared) { if (ready) cache.store(cacheKey, prepared); else dispose(prepared); prepared = undefined; } };
+    prepared = cache.take(cacheKey);
+    if (prepared) { publish(); return release; }
     report(bundleKey(bundle), "Queued...");
     void withBundleLoadSlot(controller.signal, async () => {
       report(bundleKey(bundle), "Loading...");
@@ -115,30 +121,32 @@ function BundleSurface({ bundle, opacity, through, center, report, reportMemory 
       const buffer = await response.arrayBuffer();
       if (buffer.byteLength !== bundle.bytes) throw new Error("Incomplete bundle download.");
       if (controller.signal.aborted) return;
-      report(bundleKey(bundle), "Preparing display...");
-      prepared = (await new GLTFLoader().parseAsync(buffer, "")).scene;
-      if (controller.signal.aborted) { dispose(prepared); prepared = undefined; return; }
-      let vertices = 0, triangles = 0;
-      const meshes: Mesh[] = [];
-      prepared.traverse((object) => { if (object instanceof Mesh) meshes.push(object); });
-      for (const object of meshes) {
-        const position = object.geometry.getAttribute("position");
-        vertices += position.count; triangles += (object.geometry.index?.count ?? position.count) / 3;
-        const display = await compactBundleColors(object.geometry, controller.signal);
-        (Array.isArray(object.material) ? object.material : [object.material]).forEach((m) => m.dispose());
-        if (!object.geometry.getAttribute("normal")) object.geometry.computeVertexNormals();
-        object.material = new MeshLambertMaterial({ color: display.color, vertexColors: display.vertexColors, side: DoubleSide, toneMapped: false });
-        object.userData.sourceAlpha = display.sourceAlpha;
-        object.userData.sourceOpacity = display.alpha;
-        object.raycast = () => undefined;
-      }
-      if (vertices !== bundle.vertices || triangles !== bundle.triangles) throw new Error("Bundle geometry does not match its manifest.");
-      reportMemory(bundleKey(bundle), bundleGeometryBytes(prepared));
-      setScene(prepared); report(bundleKey(bundle), "Ready"); invalidate();
-    }).catch((failure) => { if (prepared) { dispose(prepared); prepared = undefined; } if (!controller.signal.aborted) report(bundleKey(bundle), String(failure)); });
-    return () => { controller.abort(); if (prepared) dispose(prepared); };
-  }, [bundle, invalidate, report, reportMemory]);
-  useEffect(() => {
+      await withBundleDecodeSlot(controller.signal, async () => {
+        report(bundleKey(bundle), "Preparing display...");
+        prepared = (await new GLTFLoader().parseAsync(buffer, "")).scene;
+        if (controller.signal.aborted) { dispose(prepared); prepared = undefined; return; }
+        let vertices = 0, triangles = 0;
+        const meshes: Mesh[] = [];
+        prepared.traverse((object) => { if (object instanceof Mesh) meshes.push(object); });
+        for (const object of meshes) {
+          const position = object.geometry.getAttribute("position");
+          vertices += position.count; triangles += (object.geometry.index?.count ?? position.count) / 3;
+          const display = await compactBundleColors(object.geometry, controller.signal);
+          controller.signal.throwIfAborted();
+          (Array.isArray(object.material) ? object.material : [object.material]).forEach((m) => m.dispose());
+          if (!object.geometry.getAttribute("normal")) object.geometry.computeVertexNormals();
+          object.material = new MeshLambertMaterial({ color: display.color, vertexColors: display.vertexColors, side: DoubleSide, toneMapped: false });
+          object.userData.sourceAlpha = display.sourceAlpha;
+          object.userData.sourceOpacity = display.alpha;
+          object.raycast = () => undefined;
+        }
+        if (vertices !== bundle.vertices || triangles !== bundle.triangles) throw new Error("Bundle geometry does not match its manifest.");
+        publish();
+      });
+    }, bundle.bytes).catch((failure) => { if (prepared) { dispose(prepared); prepared = undefined; } if (!controller.signal.aborted) report(bundleKey(bundle), String(failure)); });
+    return release;
+  }, [bundle, invalidate, report, reportMemory, cache]);
+  useLayoutEffect(() => {
     scene?.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       object.layers.set(through ? 2 : 0);
@@ -150,7 +158,7 @@ function BundleSurface({ bundle, opacity, through, center, report, reportMemory 
     }); invalidate();
   }, [scene, opacity, through, invalidate]);
   return scene ? <group position={[-center[0], -center[1], -center[2]]}><primitive object={scene} dispose={null} /></group> : null;
-}
+});
 export function DissectionTractographyOverlay({ state, center }: { state: State; center: [number, number, number] }) {
   return <>
     {state.active.length > 0 && <>
@@ -159,8 +167,8 @@ export function DissectionTractographyOverlay({ state, center }: { state: State;
       <directionalLight position={[3, -4, 5]} intensity={1.8} />
       <directionalLight position={[-3, 2, -1]} intensity={0.45} />
     </>}
-    {state.active.map((bundle) => <BundleSurface key={`${bundleKey(bundle)}:${bundle.source_sha256}:${bundle.display_quality}`} bundle={bundle} opacity={state.opacity} through={state.through} center={center}
-      report={state.report} reportMemory={state.reportMemory} />)}
+    {state.active.map((bundle) => <BundleSurface key={`${bundleKey(bundle)}:${bundle.source_sha256}`} bundle={bundle} opacity={state.opacity} through={state.through} center={center}
+      report={state.report} reportMemory={state.reportMemory} cache={state.cache} />)}
     {state.through && state.active.length > 0 && <LayeredAtlasRenderer overlayVisible={false} connectivityVisible />}
   </>;
 }

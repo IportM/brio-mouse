@@ -13,7 +13,9 @@ const { module: { createDiskGuard } } = await runnerImport(fileURLToPath(new URL
 const tick = () => new Promise((done) => setImmediate(done));
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), "gamebrain-queued-api-"));
+  const directory = fileURLToPath(new URL("../../.tmp-registration/", import.meta.url));
+  mkdirSync(directory, { recursive: true });
+  const root = mkdtempSync(join(directory, "queued-"));
   mkdirSync(join(root, "registration/src"), { recursive: true });
   writeFileSync(join(root, "registration/src/prepare_connectivity_experiment.py"), "synthetic placeholder; never executed");
   t.mock.method(globalThis, "fetch", async () => { throw new Error("Offline synthetic test"); });

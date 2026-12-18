@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { PassThrough } from "node:stream";
 import { compiledModule } from "./render-module.mjs";
 const { serveBradiphoTractography } = await import(compiledModule(new URL("../server/bradiphoTractography.ts", import.meta.url)));
-const { validDissectionBundle, canSelectBundle, selectBundleCollection, bundleForQuality, bundlePreviewWithinSource } = await import(compiledModule(new URL("../src/dissectionTractography.ts", import.meta.url)));
+const { validDissectionBundle, estimatedSelectionMemory, BUNDLE_MEMORY_WARNING_BYTES, selectBundleCollection, bundleForQuality, bundlePreviewWithinSource } = await import(compiledModule(new URL("../src/dissectionTractography.ts", import.meta.url)));
 const bundle = { preparation_version: 1, specimen: "bradipho-01", collection: "HCP842", bundle: "AF", source_file: "spc-01_hem-R_HCP842_tractography_AF.ply", source_sha256: "a".repeat(64),
   bytes: 4, vertices: 3, triangles: 1, bounds: [[1, 2, 3], [4, 5, 6]], coordinates: "source-unchanged", colors: "srgb8", geometry: "triangle-surface", units: "unspecified" };
 test("bundle metadata and conservative memory bounds", () => {
@@ -14,28 +14,28 @@ test("bundle metadata and conservative memory bounds", () => {
   assert.equal(validDissectionBundle({...bundle,specimen:"bradipho-02",source_file:"spc-02_hem-L_HCP842_tractography_AF.ply"}),true);
   assert.equal(validDissectionBundle({...bundle,specimen:"bradipho-02"}),false,"Specimen 02 must not borrow a right-hemisphere source");
   for (const patch of [{collection:"../bad"}, {bundle:".."}, {bytes:513*1024**2}, {vertices:0}, {triangles:NaN}, {bounds:[[4,5,6],[1,2,3]]}, {colors:"palette"}, {geometry:"streamlines"}]) assert.equal(validDissectionBundle({...bundle,...patch}),false);
-  assert.equal(canSelectBundle([],bundle),true);
-  assert.equal(canSelectBundle([bundle,bundle],bundle),true,"A third lightweight bundle is allowed");
-  assert.equal(canSelectBundle(Array(41).fill(bundle),bundle),true,"There is no fixed bundle-count limit");
+  assert.equal(estimatedSelectionMemory([]),0);
+  assert.ok(estimatedSelectionMemory(Array(42).fill(bundle)) > 0);
   const largest={...bundle,vertices:9163914,triangles:9123640};
-  assert.equal(canSelectBundle([],largest),true);
-  assert.equal(canSelectBundle([largest],largest),false);
+  assert.ok(estimatedSelectionMemory([largest]) < BUNDLE_MEMORY_WARNING_BYTES);
+  assert.ok(estimatedSelectionMemory([largest,largest]) > BUNDLE_MEMORY_WARNING_BYTES);
   const middle={...bundle,bundle:"AR",vertices:3_500_000,triangles:3_500_000};
-  assert.equal(canSelectBundle([largest],middle),false);
+  assert.ok(estimatedSelectionMemory([largest,middle]) > BUNDLE_MEMORY_WARNING_BYTES);
   const retained=(largest.vertices*24+largest.triangles*12);
-  assert.equal(canSelectBundle([largest],middle,{"HCP842/AF":retained}),true,"Count compacted resident arrays before adding another bundle");
-  assert.equal(canSelectBundle([largest],middle,{"HCP842/AF":NaN}),false);
+  assert.ok(estimatedSelectionMemory([largest,middle],{"HCP842/AF":retained}) < BUNDLE_MEMORY_WARNING_BYTES,"Loaded arrays refine the warning estimate");
+  assert.equal(estimatedSelectionMemory([largest,middle],{"HCP842/AF":NaN}),estimatedSelectionMemory([largest,middle]));
 });
-test("show/hide all is collection-scoped and preserves the memory budget",()=>{
+test("show/hide all is collection-scoped with no count or aggregate memory selection limit",()=>{
   const second={...bundle,bundle:"AR"},other={...bundle,collection:"SCIL"};
   const all=selectBundleCollection([bundle,second,other],["SCIL/AF"],"HCP842",true);
-  assert.deepEqual(new Set(all.selected),new Set(["HCP842/AF","HCP842/AR","SCIL/AF"]));
-  assert.equal(all.skipped,0);
-  assert.deepEqual(selectBundleCollection([bundle,second,other],all.selected,"HCP842",false).selected,["SCIL/AF"]);
-  assert.deepEqual(selectBundleCollection([bundle,second,other],all.selected,"HCP842",true),all);
+  assert.deepEqual(new Set(all),new Set(["HCP842/AF","HCP842/AR","SCIL/AF"]));
+  assert.deepEqual(selectBundleCollection([bundle,second,other],all,"HCP842",false),["SCIL/AF"]);
+  assert.deepEqual(selectBundleCollection([bundle,second,other],all,"HCP842",true),all);
   const big={...bundle,vertices:9163914,triangles:9123640};
-  const limited=selectBundleCollection([big,{...big,bundle:"AR"}],[],"HCP842",true);
-  assert.equal(limited.selected.length,1);assert.equal(limited.skipped,1);
+  const largeCollection=Array.from({length:200},(_,i)=>({...big,bundle:`B${i}`}));
+  const unlimited=selectBundleCollection(largeCollection,[],"HCP842",true);
+  assert.equal(unlimited.length,200);
+  assert.deepEqual(selectBundleCollection(largeCollection,unlimited,"HCP842",false),[]);
 });
 test("previews are explicit and use their own geometry size and URL",()=>{
   const full={...bundle,vertices:9_000_000,triangles:9_000_000,model_url:"/full.glb"};
@@ -52,7 +52,7 @@ test("previews are explicit and use their own geometry size and URL",()=>{
   assert.equal(bundleForQuality(full,"preview").display_quality,"full");
   const collection=Array.from({length:13},(_,i)=>({...lite,bundle:`B${i}`}));
   const all=selectBundleCollection(collection,[],"HCP842",true);
-  assert.equal(all.selected.length,13);assert.equal(all.skipped,0,"Thirteen bounded navigation previews fit the unchanged budget");
+  assert.equal(all.length,13);
 });
 test("only complete source bundle surfaces are advertised and streamed", async(t)=>{
   const root=mkdtempSync(join(tmpdir(),"gb-bundles-"));

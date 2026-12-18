@@ -59,7 +59,41 @@ Garder le terminal ouvert ; **Ctrl+C** arrête le site. Pour les lancements suiv
 **Option avancée :** pour réutiliser un Python déjà complet sans `setup`, voir les [options Python](registration/README.md).
 
 Les données sont désormais séparées par navigateur : garder ses cookies pour les retrouver.
-Les anciennes données restent sur le disque, sans migration automatique. Voir les [sessions privées](web/server/README.md).
+Les sessions existantes sont transférées automatiquement vers des dossiers courts au démarrage.
+Les anciennes données hors session restent sur le disque, sans attribution automatique. Voir les [sessions privées](web/server/README.md).
 
 Pour ajouter uniquement les dépendances de dissection manquantes, sans remplacer les versions installées :
 `npx --yes pnpm@10 run setup:dissection` depuis `web`, puis relancer le site.
+
+## Version de production locale
+
+Arrêter le serveur de développement, puis depuis `web` :
+
+```bash
+npx --yes pnpm@10 run build
+npx --yes pnpm@10 start
+```
+
+Même adresse : [http://127.0.0.1:5173/](http://127.0.0.1:5173/). Toujours **local uniquement**, sans accès public.
+Pour protéger aussi l'accès local, remplacer `start` par `run start:protected` : le terminal
+demande un mot de passe d'au moins 16 caractères, sans l'afficher ni l'enregistrer.
+Un seul serveur à la fois sur les mêmes données. Voir les [détails du serveur](web/server/README.md).
+
+## Partage HTTPS Temporaire
+
+Arrêter le site local. Installer [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) une fois
+(Windows : `winget install --id Cloudflare.cloudflared -e`, puis rouvrir le terminal).
+Depuis `web` :
+
+```bash
+npx --yes pnpm@10 run build
+npx --yes pnpm@10 run start:public
+```
+
+Choisir un mot de passe de 16 caractères minimum dans le terminal. Partager le lien HTTPS
+affiché et transmettre le mot de passe séparément. **Ctrl+C** ferme l'accès public.
+Le lancement local habituel reste sans mot de passe.
+
+Ce lien de test change à chaque lancement : les navigateurs ne retrouvent pas automatiquement
+leurs données sur une nouvelle adresse (elles restent sur le serveur). Des limites Cloudflare
+s'appliquent, notamment aux gros imports. Voir les [limites du partage](web/server/README.md#temporary-https-sharing).

@@ -4,6 +4,7 @@ import { spawn, type ChildProcessWithoutNullStreams, type SpawnOptionsWithoutStd
 import { basename } from "node:path";
 import { createTaskSupervisor, terminateTree } from "./taskSupervisor";
 import type { createDiskGuard, resourceLimits } from "./resourceLimits";
+import { checkScientificPaths } from "./pathBudget";
 
 type Entry = { owner: string; start: (release: () => void) => void; update: (position: number) => void };
 export function createComputeQueue(slots = 1, waitingPerSession = 2) {
@@ -60,6 +61,7 @@ export function createQueuedTaskSupervisor(queue: ReturnType<typeof createComput
     let cancelWaiting = () => {};
     try { cancelWaiting = queue.enqueue(owner, (release) => {
       try {
+        checkScientificPaths(args);
         disk.check();
         actual = launch(command, args, { ...options, env: { ...process.env, ...options.env,
           ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS: String(limits.threads), OMP_NUM_THREADS: String(limits.threads),

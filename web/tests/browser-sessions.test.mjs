@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { PassThrough, Writable } from "node:stream";
@@ -13,7 +13,11 @@ import { experiment } from "./helpers/connectivity-fixture.mjs";
 const { createBrowserSessions } = await import(compiledModule(new URL("../server/browserSessions.ts", import.meta.url)));
 const { module: { createWorkspaceApi } } = await runnerImport(fileURLToPath(new URL("../server/plugin.ts", import.meta.url)), { configFile: false });
 const write = (path, data) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, typeof data === "object" ? JSON.stringify(data) : data); };
-const rootFor = (root, cookie) => join(root, "registration/sessions", createHash("sha256").update(cookie.split("=")[1]).digest("hex"));
+const rootFor = (root, cookie) => {
+  const digest = createHash("sha256").update(cookie.split("=")[1]).digest("hex");
+  const id = readdirSync(join(root, ".gb")).find((id) => /^[a-f0-9]{16}$/.test(id) && JSON.parse(readFileSync(join(root, ".gb", id, ".session.json"))).digest === digest);
+  assert.ok(id); return join(root, ".gb", id);
+};
 
 async function call(manager, url = "/api/spaces", { cookie, method = "GET", body = "", headers = {} } = {}) {
   const request = Object.assign(new PassThrough(), { url, method, headers: { host: "localhost", ...(cookie ? { cookie } : {}), ...headers }, socket: {} });
@@ -123,6 +127,26 @@ test("forged, malformed and duplicate cookies cannot select another workspace or
   assert.deepEqual(stranger.data.spaces, []);
 });
 
+test("an existing browser cookie recovers its migrated native space without exposing it to a new browser", async (t) => {
+  const f = fixture(t), cookie = "gamebrain-session=" + "c".repeat(64);
+  const digest = createHash("sha256").update(cookie.split("=")[1]).digest("hex");
+  const legacy = join(f.root, "registration/sessions", digest), id = "long_reference_name-2026-12-10T12-38-45-684Z";
+  write(join(legacy, ".session.json"), { version: 1, createdAt: "2026-12-10" });
+  seed(legacy, id);
+  const modalityId = "a_long_named_modality-1796906000000";
+  write(join(legacy, "registration/imports", id, "modalities", modalityId, "manifest.json"), { name: "T2 map", source_file: "source.nii" });
+  write(join(legacy, "registration/imports", id, "modalities", modalityId, "volume.float32"), "values");
+  const manager = await f.restart();
+  const response = await call(manager, "/api/spaces", { cookie });
+  assert.equal(response.data.activeId, id);
+  assert.equal(response.headers.has("set-cookie"), false);
+  assert.equal((await call(manager, "/api/import/viewer/native-volume.bin", { cookie })).text, id);
+  assert.equal((await call(manager, `/api/modalities/${modalityId}/volume.float32`, { cookie })).text, "values");
+  assert.equal((await call(manager, "/api/modalities/status", { cookie })).data.modalities[0].id, modalityId);
+  assert.deepEqual((await call(manager)).data.spaces, []);
+  assert.equal((await call(manager, "/api/spaces", { cookie })).data.spaces.length, 1);
+});
+
 test("reference specimens are shared for reading, never changed by a visitor's closure job", async (t) => {
   const f = fixture(t);
   const reference = join(f.root, "Bradipho/prepared/spc-01/pilot");
@@ -160,5 +184,5 @@ test("a linked session storage root is refused rather than exposing another fold
   mkdirSync(join(f.root, "registration"));
   try { symlinkSync(outside, join(f.root, "registration/sessions"), process.platform === "win32" ? "junction" : "dir"); }
   catch (error) { if (["EPERM", "EACCES"].includes(error.code)) { t.skip("Link creation is not permitted."); return; } throw error; }
-  assert.equal((await call(await f.restart())).code, 500);
+  await assert.rejects(f.restart(), /linked/);
 });

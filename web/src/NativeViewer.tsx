@@ -4,6 +4,7 @@ import NativeTractSliceOverlay from "./NativeTractSliceOverlay";
 import CompactNumberInput from "./CompactNumberInput";
 import type { TractogramData } from "./nativeTractSlice";
 import { tractSliceSpacingMm } from "./nativeTractSlice";
+import { tractRegionTargets, type TractRegionFilter, type TractRegionResult } from "./nativeTractRegions";
 import type { TractColorMode } from "./tractDirectionColors";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
@@ -261,6 +262,18 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
   const [fullStreamlines, setFullStreamlines] = useSpaceSetting("native:fullStreamlines", false);
   const [tractErrors, setTractErrors] = useState<Record<string, string>>({});
   const [tractData, setTractData] = useState<Record<string, TractogramData>>({});
+  const [selectedTractsOnly, setSelectedTractsOnly] = useSpaceSetting("native:tractSelectedRegionsOnly", false);
+  const tractRegionFilter = useMemo<TractRegionFilter | null>(() => {
+    if (!selectedTractsOnly || !atlas || !hemispheres || !registrationRevision || !selections.length || checkingRegistration) return null;
+    const targets = tractRegionTargets(selections, structures);
+    return { key: `${revision}|${registrationRevision}|${targets.map(([id, side]) => `${id}:${side}`).join(",")}`, targets, labels: atlas.labels, hemispheres };
+  }, [selectedTractsOnly, atlas, hemispheres, revision, registrationRevision, selections, checkingRegistration, structures]);
+  const [tractRegionResult, setTractRegionResult] = useState<TractRegionResult | null>(null);
+  const receiveTractRegionResult = useCallback((result: TractRegionResult) => setTractRegionResult(result), []);
+  // Keep the last keyed result during edits: returning to it must not wait for a worker cache hit that sends no new mask.
+  useEffect(() => { if (!tractRegionFilter) setTractRegionResult(null); }, [tractRegionFilter?.key]);
+  const tractRegionMatches = useMemo(() => new Map(tractRegionResult?.key === tractRegionFilter?.key
+    ? tractRegionResult?.entries.map((entry) => [entry.id, entry]) : []), [tractRegionResult, tractRegionFilter?.key]);
   const [sliceTractsVisible, setSliceTractsVisible] = useSpaceSetting("native:sliceTractsVisible", true);
   const [sliceTractsOpacity, setSliceTractsOpacity] = useSpaceSetting("native:sliceTractsOpacity", .85);
   const [sliceTractsThickness, setSliceTractsThickness] = useSpaceSetting("native:sliceTractsThickness", 1);
@@ -283,7 +296,11 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not load the tractogram list.");
         const data = await response.json();
-        if (!controller.signal.aborted) setTractograms(data.results);
+        if (!controller.signal.aborted) {
+          setTractograms(data.results);
+          const ids = new Set((data.results as NativeTractogram[]).map((entry) => entry.id));
+          setTractData((current) => Object.fromEntries(Object.entries(current).filter(([id]) => ids.has(id))));
+        }
       }).catch((error) => { if (!controller.signal.aborted) reportTractError("library", String(error)); });
     return () => controller.abort();
   }, [tractRevision, revision, reportTractError]);
@@ -471,6 +488,11 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
                 <input type="checkbox" checked={fullStreamlines} onChange={(event) => setFullStreamlines(event.currentTarget.checked)} />
                 Full streamlines
               </label>
+              <label className="native-tract-full-toggle" title={!registrationRevision || !atlas || !hemispheres ? "Register Allen to this native image first." : !selections.length ? "Select an Allen region first." : "Keep streamlines crossing any selected region, including subregions and the selected hemisphere. Geometric intersection, not proof of connectivity."}>
+                <input type="checkbox" aria-label="Selected regions only" checked={Boolean(tractRegionFilter)}
+                  disabled={!registrationRevision || !atlas || !hemispheres || !selections.length || checkingRegistration} onChange={(event) => setSelectedTractsOnly(event.currentTarget.checked)} />
+                Selected regions only
+              </label>
             </div>
             <div className="native-tractogram-list">
               {tractograms.map((entry, index) => <div className="native-tractogram-row" key={entry.id}>
@@ -478,7 +500,11 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
                   onChange={(event) => { const checked = event.currentTarget.checked; setTractVisibility((current) => ({ ...current, [entry.id]: checked })); }} />
                 {tractColorMode === "direction" ? <span className="native-tract-direction-swatch" aria-hidden="true" /> : <input type="color" aria-label={`Colour for ${entry.name}`} value={tractColor(entry.id, index)}
                   onChange={(event) => { const color = event.currentTarget.value; setTractColors((current) => ({ ...current, [entry.id]: color })); }} />}
-                <div title={entry.source_file}><strong>{entry.name}</strong><small>{entry.streamline_count.toLocaleString()} trajectories</small></div>
+                <div title={entry.source_file}><strong>{entry.name}</strong><small>{tractRegionFilter
+                  ? tractRegionMatches.has(entry.id)
+                    ? `${tractRegionMatches.get(entry.id)!.matched.toLocaleString()} / ${entry.streamline_count.toLocaleString()} trajectories (${(100 * tractRegionMatches.get(entry.id)!.matched / entry.streamline_count).toFixed(1)}%)`
+                    : "Filtering selected regions..."
+                  : `${entry.streamline_count.toLocaleString()} trajectories`}</small></div>
               </div>)}
             </div>
           </section>}
@@ -511,7 +537,8 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
             <SignalEnvelope scene={envelope} opacity={renderMode === "surface" && surfaceMode !== "clip" && !hasVisibleTracts && regions3D.length === 0 ? 1 : envelopeOpacity} surface={renderMode === "surface"} clipping={clipping} />}
           {tractograms.map((entry, index) => <NativeTractogramLines key={entry.id} entry={entry}
             visible={!isolatedRegions && tractVisibility[entry.id] !== false} color={tractColor(entry.id, index)} clipping={fullStreamlines ? null : clipping}
-            colorMode={tractColorMode} renderOrder={10 + index} onError={reportTractError} onData={receiveTractData} />)}
+            colorMode={tractColorMode} renderOrder={10 + index} onError={reportTractError} onData={receiveTractData}
+            streamlineMask={tractRegionFilter ? tractRegionMatches.get(entry.id)?.mask ?? null : undefined} />)}
           {atlas && !checkingRegistration && regions3D.map((entry) => <NativeSelectedRegion key={regionSelectionKey(entry)} id={entry.id} hemisphere={entry.hemisphere}
             highlighted={highlightedKeys.has(regionSelectionKey(entry))} color={regionColors.get(entry.id) ?? "#a2aaa5"}
             revision={registrationRevision} clipping={clipping} onStatus={reportRegionStatus} />)}
@@ -620,6 +647,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
             {tractograms.length > 0 && <NativeTractSliceOverlay sources={tractData} grid={grid} plane={plane} index={index}
               layers={tractLayers} colorMode={tractColorMode} onCanvasChange={receiveTractSliceImage}
               enabled={sliceTractsVisible} opacity={sliceTractsOpacity} onError={reportTractError}
+              regionFilter={tractRegionFilter} onRegionResult={receiveTractRegionResult}
               thicknessVoxels={sliceTractsThickness} lineWidth={sliceTractsWidth} depthFade={sliceTractsFade} />}
           </div>
           {directions[plane].map((label, i) => <span key={i} className={`native-direction native-direction-${i}`}>{label}</span>)}

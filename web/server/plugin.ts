@@ -17,6 +17,9 @@ import {
 import { basename, dirname, extname, resolve, sep } from "node:path";
 import { env as processEnv, platform } from "node:process";
 import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+import { checkFilePath } from "./pathBudget";
+import { logicalDataId, storedDataId } from "./dataIdentity";
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -492,7 +495,7 @@ export function createWorkspaceApi(
     ...state,
     finishedAt: currentOutput && state.status === "completed" && existsSync(resolve(currentOutput, "manifest.json"))
       ? statSync(resolve(currentOutput, "manifest.json")).mtime.toISOString() : state.finishedAt,
-    spaceId: currentOutput ? basename(resolve(currentOutput, "..")) : null,
+    spaceId: currentOutput ? spaces.idForOutput(currentOutput) : null,
     progress: state.status === "running" ? queueProgress(process, importProgress.current) : null,
     hasViewerAssets: Boolean(viewerManifest()),
     viewerManifest: viewerManifest(),
@@ -504,7 +507,7 @@ export function createWorkspaceApi(
     shape: [number, number, number];
   }>();
   const modalitySlice = (root: string, id: string, plane: string, index: number) => {
-    const directory = resolve(root, id);
+    const directory = resolve(root, storedDataId(root, id));
     let cached = modalityBinaryCache.get(directory);
     if (!cached) {
       const manifest = JSON.parse(readFileSync(resolve(directory, "manifest.json"), "utf8"));
@@ -580,7 +583,7 @@ export function createWorkspaceApi(
         if (!existsSync(manifestPath)) return null;
         const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
         return {
-          id: entry.name,
+          id: logicalDataId(root, entry.name),
           name: String(manifest.name),
           sourceFile: String(manifest.source_file),
           geometryStatus: manifest.geometry_status,
@@ -707,7 +710,7 @@ export function createWorkspaceApi(
         try {
           if (currentOutput) spaces.remember(currentOutput, previousFileName, connectivityState.experimentId);
           spaces.remember(output, fileName, null);
-          spaces.setActive(basename(resolve(output, "..")));
+          spaces.setActive(spaces.idForOutput(output));
           currentOutput = output;
           clearSubjectResults();
           restoreLatestConnectivity(null);
@@ -777,7 +780,7 @@ export function createWorkspaceApi(
           response.end(JSON.stringify({ message: "Wait for the dissection import to finish." }));
           return;
         }
-        const currentSpaceId = currentOutput ? basename(resolve(currentOutput, "..")) : "none";
+        const currentSpaceId = currentOutput ? spaces.idForOutput(currentOutput) : "none";
         const requestedSpace = request.headers["x-gamebrain-space"]
           ?? (request.url?.startsWith("/api/") ? new URL(request.url, "http://localhost").searchParams.get("space") : null);
         if (request.url?.startsWith("/api/") && !request.url.startsWith("/api/spaces") && requestedSpace && requestedSpace !== currentSpaceId) {
@@ -790,7 +793,7 @@ export function createWorkspaceApi(
         if (request.url === "/api/spaces" && request.method === "GET") {
           response.setHeader("Content-Type", "application/json; charset=utf-8");
           response.setHeader("Cache-Control", "no-store");
-          response.end(JSON.stringify({ spaces: spaces.list(), activeId: currentOutput ? basename(resolve(currentOutput, "..")) : null, limit: MAX_NATIVE_SPACES }));
+          response.end(JSON.stringify({ spaces: spaces.list(), activeId: currentOutput ? spaces.idForOutput(currentOutput) : null, limit: MAX_NATIVE_SPACES }));
           return;
         }
         const activation = request.url?.match(/^\/api\/spaces\/([a-zA-Z0-9_-]{1,240})\/activate$/);
@@ -961,7 +964,7 @@ export function createWorkspaceApi(
             const manifest = viewerManifest();
             const pending = resolve(web, "manifest.json.part");
             writeFileSync(pending, JSON.stringify({ ...manifest, mask_available: true, mask_assets: relative, mask_source: fileName }));
-            const modalityDirectory = resolve(modalityRoot()!, `anatomical-${basename(bundle)}`);
+            const modalityDirectory = resolve(modalityRoot()!, randomBytes(8).toString("hex"));
             mkdirSync(modalityRoot()!, { recursive: true });
             renameSync(resolve(bundle, "anatomical-modality"), modalityDirectory);
             publishedAnatomy = modalityDirectory;
@@ -1022,8 +1025,7 @@ export function createWorkspaceApi(
             response.end(JSON.stringify({ ...modalityResponsePayload(), status: "failed", message: "Taille de fichier invalide" }));
             return;
           }
-          const stem = fileName.replace(/\.nii(?:\.gz)?$/i, "").replace(/[^a-zA-Z0-9_-]+/g, "-");
-          const id = `${stem || "modalite"}-${Date.now()}`;
+          const id = randomBytes(8).toString("hex");
           const root = modalityRoot()!;
           const output = resolve(root, id);
           const extension = lowerName.endsWith(".nii.gz") ? ".nii.gz" : ".nii";
@@ -1114,7 +1116,7 @@ export function createWorkspaceApi(
             response.end(JSON.stringify({ ...modalityResponsePayload(), message: "Modalité invalide" }));
             return;
           }
-          const target = resolve(root, id);
+          const target = resolve(root, storedDataId(root, id));
           if (!target.toLocaleLowerCase().startsWith(`${resolve(root).toLocaleLowerCase()}${sep}`)) {
             response.statusCode = 400;
             response.end(JSON.stringify({ ...modalityResponsePayload(), message: "Chemin invalide" }));
@@ -1168,9 +1170,10 @@ export function createWorkspaceApi(
           const id = match?.[1] ?? volumeMatch![1];
           const asset = match?.[2] ?? volumeMatch![2];
           const maskRoot = maskAssets();
-          const maskedSlices = maskRoot && asset.startsWith("slices-masked/") ? resolve(maskRoot, "modalities", id) : null;
+          const storedId = storedDataId(root, id);
+          const maskedSlices = maskRoot && asset.startsWith("slices-masked/") ? resolve(maskRoot, "modalities", storedId) : null;
           const assetRoot = maskRoot && asset === "brain-mask.uint8" ? maskRoot
-            : maskedSlices && existsSync(resolve(maskedSlices, asset)) ? maskedSlices : resolve(root, id);
+            : maskedSlices && existsSync(resolve(maskedSlices, asset)) ? maskedSlices : resolve(root, storedId);
           const path = resolve(assetRoot, asset);
           if (
             !path.toLocaleLowerCase().startsWith(`${assetRoot.toLocaleLowerCase()}${sep}`)
@@ -1840,6 +1843,7 @@ export function createWorkspaceApi(
           try {
             mkdirSync(bundle, { recursive: true });
             const input = resolve(bundle, fileName.replace(/[^a-zA-Z0-9_.-]/g, "_"));
+            checkFilePath(input);
             const destination = createWriteStream(input, { flags: "wx" });
             rgbUploading = true;
             const stopped = watchUpload(request, destination, input, () => {
@@ -1962,10 +1966,8 @@ export function createWorkspaceApi(
             response.end(JSON.stringify({ ...responsePayload(), status: "failed", message: "Format attendu : .nii ou .nii.gz" }));
             return;
           }
-          const stamp = new Date().toISOString().replace(/[:.]/g, "-");
           const extension = lowerName.endsWith(".nii.gz") ? ".nii.gz" : extname(fileName);
-          const stem = fileName.slice(0, -extension.length).replace(/[^a-zA-Z0-9_-]+/g, "-");
-          const job = resolve(importsRoot, `${stem || "image"}-${stamp}`);
+          const job = resolve(importsRoot, randomBytes(8).toString("hex"));
           const input = resolve(job, `input${extension}`);
           const output = resolve(job, "web");
           mkdirSync(job, { recursive: true });

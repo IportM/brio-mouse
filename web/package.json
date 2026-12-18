@@ -16,7 +16,10 @@
     "test:ui": "node --test tests/image-workflow.test.mjs tests/task-failure.test.mjs tests/failure-recovery-browser.test.mjs tests/localization.test.mjs tests/slice-comparison.test.mjs tests/modality-alignment.test.mjs tests/environment.test.mjs tests/scene-geometry.test.mjs tests/region-mesh-performance.test.mjs tests/region-sidebar.test.mjs tests/native-region-geometry.test.mjs tests/native-region-picking.test.mjs tests/native-slice-rendering.test.mjs tests/native-clipping.test.mjs tests/native-tract-slice.test.mjs tests/native-transparency.test.mjs tests/viewer-controls.test.mjs",
     "update:experiments": "node --experimental-strip-types scripts/update-experiments.mjs",
     "dev": "vite",
-    "build": "tsc -b && vite build"
+    "build": "tsc -b && vite build && vite build --config vite.server.config.ts",
+    "start": "node server-dist/production.js",
+    "start:protected": "node scripts/start-protected.mjs",
+    "start:public": "node scripts/start-public.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.3",

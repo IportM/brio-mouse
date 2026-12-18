@@ -98,7 +98,7 @@ import { regionHoverDelay } from "./regionMeshPerformance";
 import { regionSelectionKey, shouldReleaseRegionSelection, updateRegionSelection, type Hemisphere, type SelectedRegion } from "./regionSelection";
 import { uploadFile } from "./uploadFile";
 import type { TaskProgress } from "./taskProgress";
-import { Activity, ArrowLeft, RotateCcw, Square, X } from "lucide-react";
+import { Activity, ArrowLeft, LogOut, RotateCcw, Square, X } from "lucide-react";
 import {
   detailedAnnotationMaskUrl,
   detailedAnnotationOutlineUrl,
@@ -330,6 +330,15 @@ export default function App() {
   const activatedSubjectRevision = useRef<string | null>(null);
   const showCompletedImport = useRef(false);
   const sessionMenuRef = useRef<HTMLDetailsElement>(null);
+  const [accessProtected, setAccessProtected] = useState(false);
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    const controller = new AbortController();
+    void fetch("/auth/status", { signal: controller.signal }).then(async (response) => {
+      if (response.ok) setAccessProtected((await response.json()).protected === true);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
   const regionExportListRef = useRef<HTMLDivElement>(null);
   const sliceWheelDelta = useRef(0);
   const pendingWheelSteps = useRef(0);
@@ -2129,6 +2138,9 @@ export default function App() {
                 event.currentTarget.closest("details")?.removeAttribute("open");
                 void resetEntireSession();
               }}>{t("Supprimer les données de session")}</button>
+              {accessProtected && <form method="post" action="/auth/logout">
+                <button type="submit" title="Sign out without deleting your data"><LogOut size={15} aria-hidden="true" /> Sign out</button>
+              </form>}
             </div>
           </details>
         </div>

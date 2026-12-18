@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, Texture, type Group, type Material } from "three";
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, LoadingManager, Mesh, Texture, type Group, type Material } from "three";
 import { ChevronLeft, ChevronRight, RotateCcw, WandSparkles } from "lucide-react";
 import { dissectionFrame, type DissectionStage, type DissectionSeries } from "./dissectionData";
 import { createDissectionCache } from "./dissectionCache";
@@ -34,7 +34,7 @@ function dispose(scene: Group) {
 const loadStage = (stage: DissectionStage, signal: AbortSignal, progress: (bytes: number) => void) =>
   measureViewerLoad(stage.model_url.endsWith("preview.glb") ? "dissection-preview" : "dissection-full", () => loadStageData(stage, signal, progress));
 
-async function loadStageData(stage: DissectionStage, signal: AbortSignal, progress: (bytes: number) => void) {
+export async function loadStageData(stage: DissectionStage, signal: AbortSignal, progress: (bytes: number) => void) {
   const response = await fetch(stage.model_url, { signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}: Prepared dissection could not be loaded.`);
   if (!response.body) throw new Error("Dissection download is incomplete.");
@@ -52,7 +52,15 @@ async function loadStageData(stage: DissectionStage, signal: AbortSignal, progre
     if (received !== buffer.length) throw new Error("Dissection download is incomplete.");
     if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
     progress(received);
-    return (await new GLTFLoader().parseAsync(buffer.buffer, "")).scene;
+    const manager = new LoadingManager();
+    let textureFailed = false;
+    manager.onError = () => { textureFailed = true; };
+    const scene = (await new GLTFLoader(manager).parseAsync(buffer.buffer, "")).scene;
+    if (textureFailed) {
+      dispose(scene);
+      throw new Error("Dissection texture could not be loaded. Reload the page or retry this epoch.");
+    }
+    return scene;
   } finally { await reader.cancel().catch(() => {}); }
 }
 

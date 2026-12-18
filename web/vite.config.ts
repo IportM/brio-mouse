@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react(), importApi()],
   server: {
     fs: {
-      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/registration/**", "**/Mesh/**", "**/Bradipho/**"],
+      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.gb/**", "**/registration/**", "**/Mesh/**", "**/Bradipho/**", "**/server-dist/**"],
     },
   },
   build: {

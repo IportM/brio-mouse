@@ -26,12 +26,14 @@ __pycache__/
 *.pyc
 web/node_modules/
 web/dist/
+web/server-dist/
 web/*.tsbuildinfo
 Recallage_Allen.zip
 registration/results/
 registration/uploads/
 registration/imports/
 registration/sessions/
+.gb/
 registration/connectivity/
 registration/cache/
 registration/resources/annotation_25.nrrd

@@ -23,7 +23,7 @@ export function dissectionSource(root: string, metadata: { stage: string; source
     const jobs = resolve(root, "Mesh/imports/jobs");
     try {
       for (const id of readdirSync(jobs)) {
-        if (!/^[a-f0-9-]{36}$/.test(id)) continue;
+        if (!/^(?:[a-f0-9]{16}|[a-f0-9-]{36})$/.test(id)) continue;
         try {
           const reportPath = resolve(jobs, id, "preparation-timings.json");
           if (existsSync(reportPath)) {

@@ -30,7 +30,7 @@ export function centeredWorldToVoxels(positions: Float32Array, affine: number[][
 }
 
 export function tractSliceSegments(data: TractogramData, shape: number[], plane: TractSlicePlane, index: number, colors?: number[],
-  options: { thicknessVoxels?: number; brightness?: number[] } = {}) {
+  options: { thicknessVoxels?: number; brightness?: number[]; streamlineMask?: Uint8Array } = {}) {
   const axis = plane === "coronal" ? 1 : plane === "sagittal" ? 0 : 2;
   const horizontal = plane === "sagittal" ? 1 : 0;
   const vertical = plane === "axial" ? 1 : 2;
@@ -41,6 +41,7 @@ export function tractSliceSegments(data: TractogramData, shape: number[], plane:
   const output: number[] = [];
   const p = data.positions;
   for (let line = 0; line < data.offsets.length - 1; line++) {
+    if (options.streamlineMask && !options.streamlineMask[line]) continue;
     for (let point = data.offsets[line]; point < data.offsets[line + 1] - 1; point++) {
       const a = point * 3, b = a + 3;
       const depth = p[a + axis], delta = p[b + axis] - depth;

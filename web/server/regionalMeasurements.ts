@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { relative, resolve } from "node:path";
 import { PassThrough } from "node:stream";
+import { storedDataId } from "./dataIdentity";
 
 function reply(response: ServerResponse, status: number, message: string) {
   response.statusCode = status;
@@ -25,7 +26,8 @@ export function createRegionalMeasurements(
       : request.method === "GET" && pathname.match(/^\/api\/modalities\/([a-zA-Z0-9_-]+)\/statistics\/(\d+)$/);
     if (!match) return;
     const subject = web && resolve(web, "..");
-    const directory = subject && resolve(subject, "modalities", match[1]);
+    const root = subject && resolve(subject, "modalities");
+    const directory = root && resolve(root, storedDataId(root, match[1]));
     const labels = subject && resolve(subject, "registration", "allen_labels_in_input_space.nii.gz");
     const input = directory && resolve(directory, "prepared.nii.gz");
     const manifest = directory && resolve(directory, "manifest.json");

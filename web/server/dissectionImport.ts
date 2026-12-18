@@ -1,6 +1,7 @@
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { checkFilePath } from "./pathBudget";
 import { pipeline } from "node:stream/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Transform } from "node:stream";
@@ -81,7 +82,7 @@ export function createDissectionImport(root: string, tasks: ReturnType<typeof cr
     if (path === "/api/dissection/import/status" && request.method === "GET") { send(); return true; }
     if (path === "/api/dissection/import/closure" && request.method === "POST") {
       if (busy() || options.busy() || tasks.stopping) { send(409, "Wait for current imports and calculations to finish."); return true; }
-      const id = randomUUID();
+      const id = randomBytes(8).toString("hex");
       state = { id, status: "uploading", message: "Preparing visual closure", logTail: [], mode: "closure" };
       release = tasks.trackUpload(() => fail("Stopped by user"));
       refreshLease();
@@ -159,7 +160,7 @@ export function createDissectionImport(root: string, tasks: ReturnType<typeof cr
       let id: string | null = null;
       try {
         // Reserve the shared task slot before reading the bounded metadata request.
-        state = { id: randomUUID(), status: "uploading", message: "Validating file selection", logTail: [] };
+        state = { id: randomBytes(8).toString("hex"), status: "uploading", message: "Validating file selection", logTail: [] };
         started = performance.now();
         state.timings = { version: 1, upload_seconds: 0, stages: [] };
         id = state.id;
@@ -188,12 +189,13 @@ export function createDissectionImport(root: string, tasks: ReturnType<typeof cr
           send(409); return true;
         }
         files = selection.files.map(({ name, size }: MeshFile) => ({ name, size })); uploaded = new Set();
+        for (const file of files) checkFilePath(resolve(source(), file.name));
         mkdirSync(source(), { recursive: true }); progress.reset();
         state.message = "Uploading mesh files"; refreshLease(); send(201);
       } catch (error) { if (state.id === id) fail(error instanceof Error ? error.message : "Invalid selection."); send(400); }
       return true;
     }
-    const upload = path.match(/^\/api\/dissection\/import\/([a-f0-9-]{36})\/files\/(\d+)$/);
+    const upload = path.match(/^\/api\/dissection\/import\/([a-f0-9]{16}|[a-f0-9-]{36})\/files\/(\d+)$/);
     if (upload && request.method === "POST") {
       const index = Number(upload[2]), file = files[index];
       if (state.id !== upload[1] || state.status !== "uploading" || uploading || !file || uploaded.has(index)) { send(409, "Upload is unavailable. Choose the files again."); return true; }
@@ -229,7 +231,7 @@ export function createDissectionImport(root: string, tasks: ReturnType<typeof cr
       }
       return true;
     }
-    const prepare = path.match(/^\/api\/dissection\/import\/([a-f0-9-]{36})\/prepare$/);
+    const prepare = path.match(/^\/api\/dissection\/import\/([a-f0-9]{16}|[a-f0-9-]{36})\/prepare$/);
     if (prepare && request.method === "POST") {
       if (state.id !== prepare[1] || state.status !== "uploading" || uploading || uploaded.size !== files.length) { send(409, "Upload all selected files before preparation."); return true; }
       const id = state.id;

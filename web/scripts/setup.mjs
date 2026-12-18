@@ -57,15 +57,12 @@ try {
   if (!checkOnly) {
     console.log(`Installing scientific libraries with ${python}`);
     requireSuccess(run(python, ["-m", "pip", "install", "--upgrade", "pip"]), "Could not update pip.");
-    requireSuccess(run(python, ["-m", "pip", "install", "-r", resolve(root, "registration/requirements-extraction.txt"),
-      "-r", resolve(root, "registration/requirements-dissection.txt")]),
+    requireSuccess(run(python, ["-m", "pip", "install", "-r", resolve(root, "registration/requirements-extraction.txt")]),
       "Library installation failed. Review the pip error above.");
     requireSuccess(run(python, ["-m", "pip", "check"]), "Python dependency conflicts detected.");
   }
   requireSuccess(run(python, [resolve(root, "registration/src/check_environment.py")]),
     "Environment verification failed. Review the missing dependency or resource above.");
-  if (!checkOnly) requireSuccess(run(process.execPath, [resolve(root, "web/scripts/download-data.mjs")]),
-    "Reference data installation failed. Retry with pnpm run download:data; scientific libraries do not need reinstalling.");
   console.log("GameBrain is ready. Start the site with pnpm run dev --host 127.0.0.1 --port 5173");
 } catch (error) {
   console.error(`\n[ERROR] ${error.message}`);

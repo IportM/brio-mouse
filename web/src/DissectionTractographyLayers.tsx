@@ -3,7 +3,7 @@ import { useThree } from "@react-three/fiber";
 import { DoubleSide, Mesh, MeshLambertMaterial, type Group, type Material } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Eye, EyeOff } from "lucide-react";
-import { LayeredAtlasRenderer } from "./SceneSupport";
+import { LayeredAtlasRenderer } from "./LayeredSceneRenderer";
 import { bundleGeometryBytes, compactBundleColors, createBundleSceneCache, withBundleDecodeSlot, withBundleLoadSlot } from "./dissectionBundleResources";
 import { BUNDLE_MEMORY_WARNING_BYTES, bundleKey, bundlePreviewWithinSource, estimatedSelectionMemory, selectBundleCollection, validDissectionBundle, type DissectionBundle } from "./dissectionTractography";
 import { bradiphoEndpoint, bradiphoSpecimen } from "./bradiphoSpecimens";

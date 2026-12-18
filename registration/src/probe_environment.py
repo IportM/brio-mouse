@@ -6,16 +6,18 @@ from pathlib import Path
 import sys
 from runtime_support import runtime_support
 
+# Retained for the explicit legacy mesh repair command, not the Allen viewer.
 MESH_PACKAGES = (
     ("pymeshlab", "pymeshlab"), ("mapbox_earcut", "mapbox-earcut"),
     ("shapely", "shapely"), ("networkx", "networkx"),
 )
+
 PACKAGES = (
     ("numpy", "numpy"), ("scipy.ndimage", "scipy"), ("nibabel", "nibabel"),
     ("nrrd", "pynrrd"), ("PIL.Image", "Pillow"), ("skimage.measure", "scikit-image"),
     ("trimesh", "trimesh"), ("matplotlib", "matplotlib"), ("ants", "antspyx"),
     ("tensorflow", "tensorflow"), ("antspynet", "antspynet"),
-) + MESH_PACKAGES
+)
 
 
 def probe(verify=False):

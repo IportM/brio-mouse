@@ -72,11 +72,7 @@ test("the public specimen catalogue is separate from personal epochs and serves 
   assert.equal((await get("/api/dissection/specimens")).json().specimens.length, 2);
 });
 
-test("reference closure actions identify their specimen and refresh the reference catalogue", () => {
+test("dissection orchestration is no longer imported by the Allen application", () => {
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-  assert.match(app, /dissectionSeries.reference \? \{ specimen: dissectionSeries.id \} : \{\}/);
-  assert.match(app, /setReferenceDissections\(result.specimens\); setDissectionSpecimenId\(specimen\)/);
-  assert.match(app, /aria-label="Dissection specimen"/);
-  assert.match(app, /setDissectionSpecimenId\(result.series.id\)/);
-  assert.match(app, /dissectionEpochs.current\[dissectionSeries.id\]/);
+  assert.doesNotMatch(app, /import.*Dissection|\/api\/dissection\//);
 });

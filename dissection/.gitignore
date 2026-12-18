@@ -1,0 +1,15 @@
+web/node_modules/
+web/dist/
+web/server-dist/
+web/*.tsbuildinfo
+.venv-registration/
+.gb/
+.tmp-registration/
+registration/sessions/
+Mesh/
+Bradipho/
+__pycache__/
+*.pyc
+.env
+.env.*
+migration-report.json

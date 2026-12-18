@@ -23,10 +23,15 @@ export function createBrowserSessions(projectRoot: string, create: (root: string
   maxActive?: number; idleMs?: number; now?: () => number;
   storageRoot?: string;
   secureCookies?: boolean;
+  cookieName?: string;
+  importedCookieName?: string;
+  migrateLegacy?: boolean;
 } = {}) {
-  const cookieName = options.secureCookies ? "__Host-gamebrain-session" : "gamebrain-session";
+  const baseCookieName = options.cookieName ?? "gamebrain-session";
+  if (!/^[a-z][a-z0-9-]{0,63}$/.test(baseCookieName)) throw new Error("Invalid session cookie name.");
+  const cookieName = options.secureCookies ? `__Host-${baseCookieName}` : baseCookieName;
   const root = resolve(projectRoot);
-  const storage = createSessionStorage(root, options.storageRoot);
+  const storage = createSessionStorage(root, options.storageRoot, { migrateLegacy: options.migrateLegacy });
   const active = new Map<string, { api: WorkspaceApi; requests: number; touched: number; closing?: Promise<void> }>();
   const now = options.now ?? Date.now;
   let closed = false;
@@ -54,6 +59,14 @@ export function createBrowserSessions(projectRoot: string, create: (root: string
       try {
         let token = sessionToken(request, cookieName);
         let directory = token ? storage.get(ownerFor(token)) : null;
+        if (!token && options.importedCookieName) {
+          const previous = sessionToken(request, options.importedCookieName);
+          const imported = previous ? storage.get(ownerFor(previous)) : null;
+          if (previous && imported) {
+            token = previous; directory = imported;
+            response.setHeader("Set-Cookie", `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${cookieAge}${options.secureCookies ? "; Secure" : ""}`);
+          }
+        }
         if (!token || !directory) {
           if (request.method !== "GET") { send(response, 403, "Open GameBrain in this browser before modifying data. Cookies must be enabled."); return; }
           if (active.size >= (options.maxActive ?? 16)) { send(response, 503, "The server is at capacity. Please retry later."); return; }

@@ -535,7 +535,7 @@ test("malformed and stopped exports release files without starting Python", asyn
   assert.ok(!existsSync(directory));
 });
 
-test("full session reset removes dissection assets and uploaded copies but preserves original mesh sources", async (t) => {
+test("Allen session reset preserves every dissection asset and original source", async (t) => {
   const { call, request, registration, write, restart } = await subjectFixture(t);
   const mesh = join(dirname(registration), "Mesh");
   for (const directory of ["prepared/pilot", "imports/prepared/stages/08"]) {
@@ -549,30 +549,27 @@ test("full session reset removes dissection assets and uploaded copies but prese
   write(join(mesh, "imports/jobs/previous/source/upload.obj"));
   const originals = ["original.obj", "original.mtl", "original.jpg"];
   for (const name of originals) write(join(mesh, name), { original: name });
-  assert.ok((await call("GET", "/api/dissection/stages")).body.series);
+  await assert.rejects(call("GET", "/api/dissection/stages"), /Missing route/);
   assert.equal((await call("DELETE", "/api/session")).code, 200);
-  for (const path of ["prepared/pilot", "imports/prepared", "imports/jobs"]) assert.equal(existsSync(join(mesh, path)), false);
+  for (const path of ["prepared/pilot", "imports/prepared", "imports/jobs"]) assert.equal(existsSync(join(mesh, path)), true);
   for (const name of originals) assert.equal(readFileSync(join(mesh, name), "utf8"), JSON.stringify({ original: name }));
-  assert.equal((await call("GET", "/api/dissection/stages")).body.series, null);
-  const status = (await call("GET", "/api/dissection/import/status")).body;
-  assert.equal(status.status, "idle");
-  assert.deepEqual(status.existingStages, []);
+  await assert.rejects(call("GET", "/api/dissection/import/status"), /Missing route/);
   await restart();
-  assert.equal((await call("GET", "/api/dissection/stages")).body.series, null);
+  await assert.rejects(call("GET", "/api/dissection/stages"), /Missing route/);
   const next = request("POST", "/api/dissection/import/begin", true);
   next.stream.end(JSON.stringify({ stage: "08", files: [{ name: "surface.glb", size: 3 }] }));
-  assert.equal((await next.response).code, 201);
+  await assert.rejects(next.response, /Missing route/);
   await call("DELETE", "/api/tasks/cancel");
 });
 
-test("full session reset cannot remove files during a dissection upload", async (t) => {
+test("Allen rejects dissection uploads and reset still leaves existing meshes untouched", async (t) => {
   const { call, request, registration, write } = await subjectFixture(t);
   const original = join(dirname(registration), "Mesh/prepared/pilot/model.glb");
   write(original, { retained: true });
   const begin = request("POST", "/api/dissection/import/begin", true);
   begin.stream.end(JSON.stringify({ stage: "08", files: [{ name: "surface.glb", size: 3 }] }));
-  assert.equal((await begin.response).code, 201);
-  assert.equal((await call("DELETE", "/api/session")).code, 409);
+  await assert.rejects(begin.response, /Missing route/);
+  assert.equal((await call("DELETE", "/api/session")).code, 200);
   assert.equal(readFileSync(original, "utf8"), JSON.stringify({ retained: true }));
   await call("DELETE", "/api/tasks/cancel");
 });

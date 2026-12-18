@@ -1,9 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
 import { Edges, useTexture } from "@react-three/drei";
 import {
   DoubleSide,
-  Light,
   Matrix4,
   PerspectiveCamera,
   Quaternion,
@@ -18,7 +17,7 @@ import { slicePlaneTransform, sliceSectionSide } from "./sceneGeometry";
 import { useConnectivitySliceTexture, useSliceOutlineTexture } from "./useConnectivitySliceTexture";
 import { CUT_SURFACE_STENCIL } from "./cutSurfaceMask";
 
-const SELECTED_REGION_LAYER = 1;
+export { LayeredAtlasRenderer } from "./LayeredSceneRenderer";
 
 function importedSlicePlaneTransform(
   plane: SlicePlane,
@@ -62,42 +61,6 @@ export function ResponsiveCamera() {
     camera.fov = compact ? 45 : 38;
     camera.updateProjectionMatrix();
   }, [camera, compact]);
-  return null;
-}
-
-export function LayeredAtlasRenderer({ overlayVisible, connectivityVisible = false }: { overlayVisible: boolean; connectivityVisible?: boolean }) {
-  const { camera, gl, scene } = useThree();
-  useLayoutEffect(() => {
-    scene.traverse((object) => {
-      if (object instanceof Light) {
-        object.layers.enable(SELECTED_REGION_LAYER);
-        object.layers.enable(2);
-      }
-    });
-  }, [scene]);
-  useFrame(() => {
-    camera.layers.set(0);
-    gl.autoClear = true;
-    gl.render(scene, camera);
-    if (overlayVisible || connectivityVisible) {
-      const background = scene.background;
-      gl.autoClear = false;
-      gl.clearDepth();
-      scene.background = null;
-      if (overlayVisible) {
-        camera.layers.set(SELECTED_REGION_LAYER);
-        gl.render(scene, camera);
-      }
-      // Loaded experiment signal must remain readable over selected anatomy.
-      if (connectivityVisible) {
-        camera.layers.set(2);
-        gl.render(scene, camera);
-      }
-      scene.background = background;
-    }
-    camera.layers.enableAll();
-    gl.autoClear = true;
-  }, 1);
   return null;
 }
 

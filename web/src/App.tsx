@@ -23,7 +23,6 @@ import { useSpaceSetting } from "./useSpaceSetting";
 import { clearSpaceSettings, defaultSpaceSource, flushSpaceSettings, hasSpaceSettings, initialNativeSpaces, readSpaceSetting, reloadNativeSpace, type NativeSpaceLibrary } from "./nativeSpaceContext";
 import { ViewerDisplayControls, ViewerSidebarHeader } from "./ViewerControls";
 import { importTypeForManifest, suggestedImageType, type ImageImportType } from "./imageImportType";
-import DissectionImportPanel from "./DissectionImportPanel";
 import { nativeSliceCounts, resolveNativeSlicePositions, type NativeSlicePositions } from "./nativeSlicePositions";
 import SliceComparison from "./SliceComparison";
 import ModalityAlignment from "./ModalityAlignment";
@@ -90,7 +89,6 @@ import {
 } from "./modalityVolume";
 import RegionSidebar from "./RegionSidebar";
 import type { CameraViewStore } from "./ViewerOrbitControls";
-import type { DissectionSeries } from "./dissectionData";
 import Workspace from "./Workspace";
 import { ImageWorkflow, WorkflowStatus, type ImageTask } from "./ImageWorkflow";
 import { useDialogFocus } from "./useDialogFocus";
@@ -109,7 +107,6 @@ import {
 
 const AtlasScene = lazy(() => import("./AtlasScene"));
 const NativeViewer = lazy(() => import("./NativeViewer"));
-const DissectionViewer = lazy(() => import("./DissectionViewer"));
 const MAJOR_REGION_IDS = new Set(REGIONS.map((region) => region.id));
 const SUBJECT_VOLUME_CENTER_MM: [number, number, number] = [0, 0, 0];
 const DEFAULT_SUBJECT_VOLUME_SPACING_MM: [number, number, number] = [0.1, 0.1, 0.1];
@@ -162,23 +159,6 @@ export default function App() {
   const selectedDetailedRegionId = primarySelection?.detailed ? primarySelection.id : null;
   const [isolatedRegionId, setIsolatedRegionId] = useState<number | null>(null);
   const [activePlane, setActivePlane] = useSpaceSetting<SlicePlane>("activePlane", "coronal");
-  const [personalDissectionSeries, setDissectionSeries] = useState<DissectionSeries | null>(null);
-  const [referenceDissections, setReferenceDissections] = useState<DissectionSeries[]>([]);
-  const [dissectionSpecimenId, setDissectionSpecimenId] = useState<string | null>(null);
-  const dissectionEpochs = useRef<Record<string, string>>({});
-  const dissectionSpecimens = useMemo(() => [...(personalDissectionSeries ? [{ ...personalDissectionSeries, name: "My dissection" }] : []), ...referenceDissections], [personalDissectionSeries, referenceDissections]);
-  const dissectionSeries = dissectionSpecimens.find((series) => series.id === dissectionSpecimenId) ?? dissectionSpecimens[0] ?? null;
-  const [dissectionClosureColor, setDissectionClosureColor] = useState("#929e9e");
-  const [dissectionActive, setDissectionActive] = useState(false);
-  const [dissectionInitialStage, setDissectionInitialStage] = useState<string | undefined>();
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch("/api/dissection/stages", { signal: controller.signal }).then((response) => response.ok ? response.json() : null)
-      .then((data) => { if (!controller.signal.aborted) setDissectionSeries(data?.series ?? null); }).catch(() => undefined);
-    void fetch("/api/dissection/specimens", { signal: controller.signal }).then((response) => response.ok ? response.json() : null)
-      .then((data) => { if (!controller.signal.aborted) setReferenceDissections(Array.isArray(data?.specimens) ? data.specimens : []); }).catch(() => undefined);
-    return () => controller.abort();
-  }, []);
   const [sliceResolution, setSliceResolution] = useSpaceSetting<SliceResolution>("sliceResolution", 25);
   const [nativeSlicePositions, setNativeSlicePositions] = useSpaceSetting<NativeSlicePositions | null>("nativeSlicePositions", null);
   const [sliceIndexesBySource, setSliceIndexesBySource] = useSpaceSetting<
@@ -242,7 +222,6 @@ export default function App() {
   const [registrationPending, setRegistrationPending] = useState(false);
   const [registrationFile, setRegistrationFile] = useState<File | null>(null);
   const [importMode, setImportMode] = useState<ImageImportType>("");
-  const [dataImportKind, setDataImportKind] = useState<"image" | "dissection">("image");
   const [nativeRgbRevision, setNativeRgbRevision] = useState(0);
   const [nativeHemispheresReady, setNativeHemispheresReady] = useState(false);
   const [nativeTractRevision, setNativeTractRevision] = useState(0);
@@ -257,7 +236,6 @@ export default function App() {
   const [imageUploadProgress, setImageUploadProgress] = useState<TaskProgress | null>(null);
   const [stoppingTasks, setStoppingTasks] = useState(false);
   const [serverTasksRunning, setServerTasksRunning] = useState(false);
-  const [dissectionImportBusy, setDissectionImportBusy] = useState(false);
   const [stopTasksError, setStopTasksError] = useState<string | null>(null);
   const uploadControllers = useRef(new Set<AbortController>());
   const taskGeneration = useRef(0);
@@ -915,7 +893,6 @@ export default function App() {
   };
 
   const resetWorkspaceDisplay = () => {
-    setDissectionActive(false);
     setNativeSlicePositions(null);
     setIncludeZeroVoxels(false);
     setShowBrainOnly(false);
@@ -980,7 +957,6 @@ export default function App() {
   };
 
   const openImageTask = (task: ImageTask) => {
-    if (task === "image") setDataImportKind("image");
     setMyDataOpen(false);
     setAddDataOpen(false);
     setRegistrationOpen(task === "image");
@@ -989,7 +965,7 @@ export default function App() {
     setConnectivityOpen(task === "connectivity");
   };
 
-  const imageWorkBusy = dissectionImportBusy || registrationPending || registrationState.status === "uploading"
+  const imageWorkBusy = registrationPending || registrationState.status === "uploading"
     || registrationState.status === "running" || allenRegistrationState.status === "running"
     || modalityState.status === "uploading" || connectivityState.nativeStatus === "running";
   const imageWorkflow = (active: ImageTask) => registrationState.hasViewerAssets
@@ -1015,7 +991,7 @@ export default function App() {
     setRegionExportOpen(false);
   }, []);
   const openMyData = () => { closeTaskDialogs(); setMyDataOpen(true); };
-  const openDataImport = () => { closeTaskDialogs(); setDataImportKind("image"); setRegistrationOpen(true); };
+  const openDataImport = () => { closeTaskDialogs(); setRegistrationOpen(true); };
   useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/spaces", { signal: controller.signal, cache: "no-store" }).then(async (response) => {
@@ -1043,7 +1019,7 @@ export default function App() {
         const response = await fetch("/api/tasks/status", { cache: "no-store" });
         if (!response.ok) return;
         const payload = await response.json() as { running: boolean; dissection?: boolean };
-        if (!cancelled) { setServerTasksRunning(payload.running); setDissectionImportBusy(Boolean(payload.dissection)); }
+        if (!cancelled) setServerTasksRunning(payload.running);
       } catch { /* The existing dialogs report server connectivity errors. */ }
     };
     void refresh();
@@ -1925,7 +1901,7 @@ export default function App() {
 
   const resetEntireSession = async () => {
     const confirmed = window.confirm(
-      "Delete ALL native spaces, attached data, registrations, connectivity calculations and personal dissection data? Built-in reference specimens will be kept. This cannot be undone.",
+      "Delete ALL native spaces, attached data, registrations and connectivity calculations? Dissection data is not affected. This cannot be undone.",
     );
     if (!confirmed) return;
     try {
@@ -2053,51 +2029,47 @@ export default function App() {
         <GuidedHelp />
         <div className="title-block">
           <p className="eyebrow">
-            {dissectionActive ? "Photogrammetry" : viewerSource === "subject" ? t("Image NIfTI importée") : t(`Allen Mouse Brain Atlas / ${sliceResolution} um`)}
+            {viewerSource === "subject" ? t("Image NIfTI importée") : t(`Allen Mouse Brain Atlas / ${sliceResolution} um`)}
           </p>
-          <h1>{dissectionActive ? "Dissection" : t("Atlas anatomique")}</h1>
+          <h1>{t("Atlas anatomique")}</h1>
         </div>
         </div>
         <div className="topbar-actions">
-          {(registrationState.hasViewerAssets || dissectionSeries) && (
+          {registrationState.hasViewerAssets && (
             <div className="source-selector" role="group" aria-label={t("Image affichée")}>
               <button
-                aria-pressed={!dissectionActive && viewerSource === "allen"}
-                className={!dissectionActive && viewerSource === "allen" ? "is-active" : undefined}
-                onClick={() => { setDissectionActive(false); setViewerSource("allen"); }}
+                aria-pressed={viewerSource === "allen"}
+                className={viewerSource === "allen" ? "is-active" : undefined}
+                onClick={() => setViewerSource("allen")}
                 type="button"
               >{t("Allen")}</button>
               {registrationState.hasViewerAssets && <button
                 data-tour="native-view"
-                aria-pressed={!dissectionActive && viewerSource === "subject"}
-                className={!dissectionActive && viewerSource === "subject" ? "is-active" : undefined}
+                aria-pressed={viewerSource === "subject"}
+                className={viewerSource === "subject" ? "is-active" : undefined}
                 onClick={() => {
                   setSlice3DMode("none");
-                  setDissectionActive(false);
                   setViewerSource("subject");
                 }}
                 type="button"
               >{t("Image importée")}</button>}
-              {dissectionSeries && <button type="button"
-                aria-pressed={dissectionActive} className={dissectionActive ? "is-active" : undefined}
-                onClick={() => setDissectionActive(true)}>Dissection</button>}
             </div>
           )}
-          {!dissectionActive && <button
+          <button
             data-tour="connectivity-entry"
             className={`global-reset-button connectivity-button${connectivityVisible ? " is-active" : ""}`}
             type="button"
             onClick={() => setConnectivityOpen(true)}
-          >{t("Connectivité")}</button>}
-          {!dissectionActive && <NativeSpaceSwitcher library={spaceLibrary} busy={imageWorkBusy || serverTasksRunning || regionStatisticsPending || regionExportPending || spaceSwitching} onSelect={(id) => void activateNativeSpace(id)} />}
+          >{t("Connectivité")}</button>
+          <NativeSpaceSwitcher library={spaceLibrary} busy={imageWorkBusy || serverTasksRunning || regionStatisticsPending || regionExportPending || spaceSwitching} onSelect={(id) => void activateNativeSpace(id)} />
           {spaceError && !myDataOpen && <span role="alert" className="stop-tasks-error">{spaceError}</span>}
           {stopTasksError && <span role="alert" className="stop-tasks-error">{stopTasksError}</span>}
-          {!registrationState.hasViewerAssets || dissectionActive ? (
+          {!registrationState.hasViewerAssets ? (
             <button
               className="registration-button"
               data-tour="data-entry"
               type="button"
-              onClick={() => { if (dissectionActive) setDataImportKind("dissection"); setRegistrationOpen(true); }}
+              onClick={() => setRegistrationOpen(true)}
             >
               Import data
             </button>
@@ -2149,12 +2121,12 @@ export default function App() {
       {myDataOpen && registrationState.hasViewerAssets && <MyDataDialog image={registrationState} registration={allenRegistrationState}
         modalities={modalityState.modalities} busy={imageWorkBusy || serverTasksRunning || regionStatisticsPending || regionExportPending || spaceSwitching} onClose={() => setMyDataOpen(false)}
         spaces={spaceLibrary} spaceError={spaceError} switching={spaceSwitching} onActivateSpace={(id) => void activateNativeSpace(id)}
-        onViewReference={() => { setDissectionActive(false); setViewerSource("subject"); setActiveModalityId(null); setRegistrationQC(false); closeTaskDialogs(); }}
+        onViewReference={() => { setViewerSource("subject"); setActiveModalityId(null); setRegistrationQC(false); closeTaskDialogs(); }}
         onImportSpace={openDataImport} onImportData={openDataImport}
         onAdd={() => { closeTaskDialogs(); if (registrationState.viewerManifest?.import_mode === "native") setAddDataOpen(true); else setModalitiesOpen(true); }}
         onRegistration={() => openImageTask("atlas")}
         onDeleteReference={() => { if (window.confirm("Remove ONLY this native space and its attached data? Other spaces will be kept.")) { closeTaskDialogs(); void deleteImportedImage(); } }}
-        onViewModality={(id) => { setDissectionActive(false); setViewerSource("subject"); setActiveModalityId(id); setRegistrationQC(false); closeTaskDialogs(); }}
+        onViewModality={(id) => { setViewerSource("subject"); setActiveModalityId(id); setRegistrationQC(false); closeTaskDialogs(); }}
         onDeleteModality={(id) => { if (window.confirm("Remove this modality and its generated data?")) void deleteModality(id); }} />}
       {registrationOpen && (
         <div className="registration-overlay" role="presentation">
@@ -2175,29 +2147,9 @@ export default function App() {
                 onClick={() => setRegistrationOpen(false)}
               >{t("×")}</button>
             </header>
-            <label className="data-import-kind" data-tour="import-kind"><span>Data type</span><select aria-label="Import data type" value={dataImportKind} disabled={imageWorkBusy}
-              onChange={(event) => setDataImportKind(event.currentTarget.value as "image" | "dissection")}>
-              <option value="image">Reference image (NIfTI)</option><option value="dissection">Dissection mesh</option>
-            </select></label>
-            {dataImportKind === "dissection" ? <DissectionImportPanel disabled={imageWorkBusy} onClose={() => setRegistrationOpen(false)} onStop={() => void stopAllTasks()}
-              onOpen={async (stage, specimen) => {
-                if (specimen) {
-                  const response = await fetch("/api/dissection/specimens", { cache: "no-store" });
-                  const result = await response.json() as { specimens?: DissectionSeries[] };
-                  if (!response.ok || !result.specimens?.some((entry) => entry.id === specimen)) throw new Error("Reference surfaces unavailable.");
-                  setReferenceDissections(result.specimens); setDissectionSpecimenId(specimen); setDissectionActive(true); setRegistrationOpen(false);
-                  return;
-                }
-                const response = await fetch("/api/dissection/stages", { cache: "no-store" });
-                const result = await response.json() as { series: DissectionSeries | null };
-                if (!response.ok || !result.series) throw new Error("Dissection surfaces unavailable.");
-                setDissectionInitialStage(stage ?? result.series.stages.at(-1)?.stage);
-                setDissectionSeries(result.series); setDissectionSpecimenId(result.series.id); setDissectionActive(true); setRegistrationOpen(false);
-              }} /> : <>
             <div className="registration-dialog-body">
               {registrationState.hasViewerAssets && <button type="button" className="workflow-text-action" onClick={openMyData}><ArrowLeft size={14} />My data</button>}
               {imageWorkflow("image")}
-              {dissectionSeries && <button type="button" className="workflow-text-action" onClick={() => { setDissectionActive(true); setRegistrationOpen(false); }}>Open dissection surfaces</button>}
               <div className="registration-dataset">
                 <div>
                   <strong>
@@ -2269,7 +2221,6 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    setDissectionActive(false);
                     setSlice3DMode("none");
                     setViewerSource("subject");
                     setRegistrationOpen(false);
@@ -2292,7 +2243,6 @@ export default function App() {
                   : registrationFile && registrationState.status === "failed" ? t("Réessayer l'import") : "Import native space"}
               </button>
             </footer>
-            </>}
           </section>
         </div>
       )}
@@ -2807,21 +2757,7 @@ export default function App() {
           </section>
         </div>
       )}
-      {dissectionActive && dissectionSeries ? <Suspense fallback={<p role="status">Loading surface viewer…</p>}>
-        <DissectionViewer key={`${dissectionSeries.id}:${dissectionSeries.revision}`} series={dissectionSeries} initialStage={dissectionEpochs.current[dissectionSeries.id] ?? (dissectionSeries.reference ? undefined : dissectionInitialStage)} cameraViews={cameraViews} resetRevision={cameraResetRevision}
-          onEpochChange={(stage) => { dissectionEpochs.current[dissectionSeries.id] = stage; }}
-          specimenControls={<label className="dissection-specimen-choice">Specimen<select aria-label="Dissection specimen" value={dissectionSeries.id} disabled={imageWorkBusy || serverTasksRunning}
-            onChange={(event) => setDissectionSpecimenId(event.currentTarget.value)}>{dissectionSpecimens.map((series) => <option key={series.id} value={series.id}>{series.name ?? series.id}</option>)}</select></label>}
-          busy={imageWorkBusy} closureColor={dissectionClosureColor} onClosureColor={setDissectionClosureColor}
-          onPrepareClosure={async () => {
-            const epochs = dissectionSeries.stages.map((stage) => dissectionSeries.reference ? { stage: stage.stage } : { stage: stage.stage, imported: stage.model_url.startsWith("/api/dissection/imported/") });
-            const response = await fetch("/api/dissection/import/closure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ epochs, ...(dissectionSeries.reference ? { specimen: dissectionSeries.id } : {}) }) });
-            const result = await response.json() as { message?: string };
-            if (!response.ok) throw new Error(result.message || "Could not prepare visual closure.");
-            setDataImportKind("dissection"); setRegistrationOpen(true);
-          }}
-          onCenter={() => setCameraResetRevision((current) => current + 1)} collapsed={sidebarCollapsed} onCollapse={() => setSidebarCollapsed((current) => !current)} />
-      </Suspense> : viewerSource === "subject" && registrationState.viewerManifest?.native
+      {viewerSource === "subject" && registrationState.viewerManifest?.native
         ? <Suspense fallback={<p role="status">Loading image…</p>}>
           <NativeViewer key={`${registrationState.finishedAt}:${registrationState.viewerManifest.native.fa?.version ?? ""}`} manifest={registrationState.viewerManifest}
             connectivityControls={subjectAnnotationsAvailable ? renderSliceToolbar(true) : undefined}
@@ -3254,12 +3190,12 @@ export default function App() {
           </div>
         </section>
       </Workspace>}
-      {!dissectionActive && <RegionTooltip
+      <RegionTooltip
         name={hoveredExperiment
           ? `Experiment #${hoveredExperiment.id} / ${hoveredExperiment.primaryStructure.name || hoveredExperiment.primaryStructure.acronym}`
           : tooltipRegion?.name ?? null}
         acronym={hoveredExperiment ? undefined : tooltipRegion?.acronym}
-      />}
+      />
     </main>
   );
 }

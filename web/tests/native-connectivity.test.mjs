@@ -60,7 +60,7 @@ test("x-fast signals reach the same native voxel in all slices, respecting mask,
 
 test("the quick switch lists native spaces directly and locks itself during work", () => {
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-  assert.match(app, /\{!dissectionActive && <NativeSpaceSwitcher\b/);
+  assert.match(app, /<NativeSpaceSwitcher\b/);
   const library = { activeId: "fa", spaces: [{ id: "rare", name: "Subject RARE" }, { id: "fa", name: "Subject FA" }] };
   const render = (busy) => renderToStaticMarkup(createElement(Switcher, { library, busy, onSelect() {} }));
   assert.match(render(false), /aria-label="Native space"/);

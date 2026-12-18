@@ -90,9 +90,9 @@ test("two browsers recover only their own files after restart; legacy data is ne
   assert.deepEqual((await call(manager, "/api/connectivity/library", { cookie: a.cookie })).data.results.map(({ id }) => id), [42]);
   assert.deepEqual((await call(manager, "/api/connectivity/library", { cookie: b.cookie })).data.results.map(({ id }) => id), [43]);
   assert.equal((await call(manager, "/api/connectivity/viewer/volumes/projection.bin?experiment=42", { cookie: b.cookie })).code, 404);
-  assert.equal((await call(manager, "/api/dissection/imported/stages/01/model.glb", { cookie: a.cookie })).text, "A");
-  assert.equal((await call(manager, "/api/dissection/imported/stages/01/model.glb", { cookie: b.cookie })).text, "B");
-  assert.equal((await call(manager, "/api/dissection/stages", { cookie: a.cookie })).data.series.stages.length, 1);
+  assert.equal((await call(manager, "/api/dissection/stages", { cookie: a.cookie })).code, 404);
+  assert.equal(readFileSync(join(ar, "Mesh/imports/prepared/pilot/model.glb"), "utf8"), "A");
+  assert.equal(readFileSync(join(br, "Mesh/imports/prepared/pilot/model.glb"), "utf8"), "B");
   assert.equal(readFileSync(join(f.root, "registration/imports/legacy/web/native-volume.bin"), "utf8"), "legacy");
 });
 
@@ -110,10 +110,10 @@ test("cancel and delete-all affect only the caller, even while the other browser
   assert.equal(at.stops, 1); assert.equal(bt.stops, 0); assert.equal(bt.running, true);
   assert.equal((await call(manager, "/api/session", { cookie: a.cookie, method: "DELETE" })).code, 200);
   assert.deepEqual((await call(manager, "/api/spaces", { cookie: a.cookie })).data.spaces, []);
-  assert.equal(existsSync(join(ar, "Mesh/imports/prepared/pilot/model.glb")), false);
+  assert.equal(existsSync(join(ar, "Mesh/imports/prepared/pilot/model.glb")), true, "Allen deletion must not delete dissection data");
   assert.equal((await call(manager, "/api/import/viewer/native-volume.bin", { cookie: b.cookie })).text, "B");
   assert.equal((await call(manager, "/api/tasks/status", { cookie: b.cookie })).data.running, true);
-  assert.equal((await call(manager, "/api/dissection/imported/stages/01/model.glb", { cookie: b.cookie })).text, "B");
+  assert.equal(readFileSync(join(br, "Mesh/imports/prepared/pilot/model.glb"), "utf8"), "B");
 });
 
 test("forged, malformed and duplicate cookies cannot select another workspace or mutate data", async (t) => {
@@ -147,7 +147,7 @@ test("an existing browser cookie recovers its migrated native space without expo
   assert.equal((await call(manager, "/api/spaces", { cookie })).data.spaces.length, 1);
 });
 
-test("reference specimens are shared for reading, never changed by a visitor's closure job", async (t) => {
+test("the Allen API cannot access or change dissection reference specimens", async (t) => {
   const f = fixture(t);
   const reference = join(f.root, "Bradipho/prepared/spc-01/pilot");
   write(join(reference, "model.glb"), "reference");
@@ -155,9 +155,9 @@ test("reference specimens are shared for reading, never changed by a visitor's c
   const manager = await f.restart();
   const a = await call(manager), b = await call(manager);
   for (const { cookie } of [a, b]) {
-    assert.equal((await call(manager, "/api/dissection/specimens", { cookie })).data.specimens[0].id, "bradipho-01");
+    assert.equal((await call(manager, "/api/dissection/specimens", { cookie })).code, 404);
     const result = await call(manager, "/api/dissection/import/closure", { cookie, method: "POST", body: JSON.stringify({ specimen: "bradipho-01", epochs: [{ stage: "01" }] }) });
-    assert.match(result.text, /read-only/);
+    assert.equal(result.code, 404);
     await call(manager, "/api/session", { cookie, method: "DELETE" });
   }
   assert.equal(readFileSync(join(reference, "model.glb"), "utf8"), "reference");

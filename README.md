@@ -4,7 +4,7 @@
 
 - Git et [Node.js LTS](https://nodejs.org/en/download) (22.12 minimum, avec npm).
 - Python **3.12 en 64 bits**. Sur Mac Intel : macOS 15 minimum.
-- Internet et environ **15 Go libres** pour les données BraDiPho 01/02, en plus des bibliothèques.
+- Internet et de la place pour les bibliothèques et vos images.
 
 Inutile d'installer pnpm séparément : les commandes utilisent `npx`.
 Sous Linux, prévoir aussi le support `venv` de Python 3.12 et `libgomp1` (Debian/Ubuntu).
@@ -34,16 +34,11 @@ npx --yes pnpm@10 run setup
 npx --yes pnpm@10 run doctor
 ```
 
-`setup` installe les bibliothèques et télécharge les spécimens BraDiPho 01 et 02.
-Les fichiers déjà valides sont réutilisés. Le premier téléchargement peut être long.
+`setup` installe les bibliothèques pour Allen et les images natives.
 Si une commande échoue, conserver son erreur et ne pas passer à la suivante.
 
-Après un `git pull`, pour récupérer uniquement les données, sans réinstaller Python :
-
-```bash
-npx --yes pnpm@10 install
-npx --yes pnpm@10 run download:data
-```
+La dissection est désormais une application indépendante : voir [son README](dissection/README.md).
+Les anciennes données ne sont ni déplacées ni supprimées par cette séparation.
 
 ## 3. Lancement
 
@@ -61,9 +56,6 @@ Garder le terminal ouvert ; **Ctrl+C** arrête le site. Pour les lancements suiv
 Les données sont désormais séparées par navigateur : garder ses cookies pour les retrouver.
 Les sessions existantes sont transférées automatiquement vers des dossiers courts au démarrage.
 Les anciennes données hors session restent sur le disque, sans attribution automatique. Voir les [sessions privées](web/server/README.md).
-
-Pour ajouter uniquement les dépendances de dissection manquantes, sans remplacer les versions installées :
-`npx --yes pnpm@10 run setup:dissection` depuis `web`, puis relancer le site.
 
 ## Version de production locale
 

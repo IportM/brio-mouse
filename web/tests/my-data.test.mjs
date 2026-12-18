@@ -71,5 +71,5 @@ test("the general import entry is retained after anatomical and diffusion import
   }
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(app, /onImportSpace=\{openDataImport\} onImportData=\{openDataImport\}/);
-  assert.match(app, /const openDataImport = \(\) => \{ closeTaskDialogs\(\); setDataImportKind\("image"\); setRegistrationOpen\(true\); \}/);
+  assert.match(app, /const openDataImport = \(\) => \{ closeTaskDialogs\(\); setRegistrationOpen\(true\); \}/);
 });

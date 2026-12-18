@@ -1,5 +1,4 @@
 import { type ChildProcessWithoutNullStreams } from "node:child_process";
-import { createDissectionWorkspaceApi } from "./dissectionApi";
 import { createNativeSpaces, MAX_NATIVE_SPACES } from "./nativeSpaces";
 import {
   createWriteStream,
@@ -732,11 +731,6 @@ export function createWorkspaceApi(
     });
   };
 
-  const dissectionImport = createDissectionWorkspaceApi(projectRoot, dataRoot, tasks, {
-    disk,
-    python: () => python,
-    busy: () => Boolean(maintenanceMessage) || tasks.active(nativeRegionWorker) || importingImage() || nativeRegionsBusy() || measurements.inUse(),
-  });
   const checkEnvironment = async () => {
     const report = await environment.check();
     if (serverClosing) return;
@@ -744,10 +738,9 @@ export function createWorkspaceApi(
     if (report.status === "ready") warmCurrentNativeRegionWorker();
   };
   return {
-    busy: () => tasks.active(nativeRegionWorker) || nativeRegionsBusy() || measurements.inUse() || dissectionImport.busy(),
+    busy: () => tasks.active(nativeRegionWorker) || nativeRegionsBusy() || measurements.inUse(),
     async close() {
       serverClosing = true;
-      dissectionImport.close();
       cancellationGeneration += 1;
       await tasks.stopAll();
       modalityBinaryCache.clear();
@@ -768,13 +761,6 @@ export function createWorkspaceApi(
             response.statusCode = 507; response.setHeader("Content-Type", "application/json; charset=utf-8");
             response.end(JSON.stringify({ message: error instanceof Error ? error.message : "Disk space check failed." })); return;
           }
-        }
-        if (request.url?.startsWith("/api/dissection/") && await dissectionImport.handle(request, response)) return;
-        if (dissectionImport.busy() && request.url?.startsWith("/api/") && request.method !== "GET" && request.url !== "/api/tasks/cancel") {
-          response.statusCode = 409;
-          response.setHeader("Content-Type", "application/json; charset=utf-8");
-          response.end(JSON.stringify({ message: "Wait for the dissection import to finish." }));
-          return;
         }
         const currentSpaceId = currentOutput ? spaces.idForOutput(currentOutput) : "none";
         const requestedSpace = request.headers["x-gamebrain-space"]
@@ -819,7 +805,7 @@ export function createWorkspaceApi(
         if (request.url === "/api/tasks/status" && request.method === "GET") {
           response.setHeader("Content-Type", "application/json; charset=utf-8");
           response.setHeader("Cache-Control", "no-store");
-          response.end(JSON.stringify({ running: tasks.active(nativeRegionWorker) || nativeRegionJobs.size > 0 || measurements.inUse(), stopping: tasks.stopping, dissection: dissectionImport.busy(), queue: tasks.queueStatus?.() ?? null }));
+          response.end(JSON.stringify({ running: tasks.active(nativeRegionWorker) || nativeRegionJobs.size > 0 || measurements.inUse(), stopping: tasks.stopping, queue: tasks.queueStatus?.() ?? null }));
           return;
         }
         if (maintenanceMessage && request.url?.startsWith("/api/") && !(request.method === "GET" && /\/(status|environment)$/.test(request.url))) {
@@ -1266,7 +1252,7 @@ export function createWorkspaceApi(
         }
         if (request.url === "/api/session" && request.method === "DELETE") {
           response.setHeader("Content-Type", "application/json; charset=utf-8");
-          if (tasks.active(nativeRegionWorker) || tasks.stopping || dissectionImport.busy() || importingImage() || registrationProcess || connectivityProcess || nativeConnectivityProcess || modalityProcess || qcProcess || hemisphereProcess || modalityStatus === "uploading" || nativeRegionsBusy() || measurements.inUse()) {
+          if (tasks.active(nativeRegionWorker) || tasks.stopping || importingImage() || registrationProcess || connectivityProcess || nativeConnectivityProcess || modalityProcess || qcProcess || hemisphereProcess || modalityStatus === "uploading" || nativeRegionsBusy() || measurements.inUse()) {
             response.statusCode = 409;
             response.end(JSON.stringify({
               ok: false,
@@ -1275,12 +1261,9 @@ export function createWorkspaceApi(
             return;
           }
           const registrationRoot = resolve(dataRoot, "registration");
-          const meshRoot = resolve(dataRoot, "Mesh");
           const targets = [
             { path: resolve(importsRoot), parent: registrationRoot },
             { path: resolve(connectivityRoot), parent: registrationRoot },
-            { path: resolve(meshRoot, "prepared"), parent: meshRoot },
-            { path: resolve(meshRoot, "imports"), parent: meshRoot },
           ];
           if (targets.some(({ path, parent }) => !path.toLocaleLowerCase().startsWith(`${parent.toLocaleLowerCase()}${sep}`)
             || (existsSync(parent) && lstatSync(parent).isSymbolicLink())
@@ -1295,7 +1278,6 @@ export function createWorkspaceApi(
             modalityBinaryCache.clear();
             invalidateConnectivityLibrary(connectivityRoot);
             for (const { path } of targets) clearDirectory(path);
-            dissectionImport.reset();
           } catch (error) {
             response.statusCode = 500;
             response.end(JSON.stringify({

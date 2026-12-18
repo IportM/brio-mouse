@@ -24,11 +24,11 @@ function newId(root: string) {
 }
 
 // Folder IDs are not credentials: the full SHA-256 cookie digest still owns the session.
-export function createSessionStorage(projectRoot: string, storageRoot = resolve(projectRoot, ".gb")) {
+export function createSessionStorage(projectRoot: string, storageRoot = resolve(projectRoot, ".gb"), options: { migrateLegacy?: boolean } = {}) {
   const root = resolve(storageRoot), legacy = resolve(projectRoot, "registration/sessions");
   privateDirectory(root);
   const defaultRoot = resolve(projectRoot, ".gb");
-  if (root !== defaultRoot && existsSync(defaultRoot)) {
+  if (options.migrateLegacy !== false && root !== defaultRoot && existsSync(defaultRoot)) {
     privateDirectory(defaultRoot);
     for (const entry of readdirSync(defaultRoot, { withFileTypes: true })) if (idPattern.test(entry.name)) {
       const source = resolve(defaultRoot, entry.name), target = resolve(root, entry.name);
@@ -59,9 +59,10 @@ export function createSessionStorage(projectRoot: string, storageRoot = resolve(
       finish(directory, receipt.digest, metadata.createdAt); metadata = readJson(marker);
     }
     if (metadata.version !== 2 || !digestPattern.test(metadata.digest) || owners.has(metadata.digest)) throw new Error("Ambiguous session ownership. Storage was not merged.");
-    owners.set(metadata.digest, directory); compactSpaces(directory);
+    owners.set(metadata.digest, directory);
+    if (options.migrateLegacy !== false) compactSpaces(directory);
   }
-  if (existsSync(legacy)) for (const entry of readdirSync(legacy, { withFileTypes: true })) {
+  if (options.migrateLegacy !== false && existsSync(legacy)) for (const entry of readdirSync(legacy, { withFileTypes: true })) {
     if (!digestPattern.test(entry.name)) continue;
     const source = resolve(legacy, entry.name); privateDirectory(source);
     const marker = resolve(source, ".session.json");

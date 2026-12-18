@@ -1,0 +1,8 @@
+.dissection-application { height: 100dvh; display: flex; flex-direction: column; }
+.dissection-application > .dissection-viewer { flex: 1; min-height: 0; }
+.dissection-empty { margin: auto; text-align: center; }
+.dissection-app-error { padding: 8px 16px; color: #ffb8b8; display: flex; align-items: center; justify-content: space-between; }
+.dissection-session-menu { position: relative; }
+.dissection-session-menu summary { cursor: pointer; border: 1px solid #48545a; border-radius: 4px; padding: 9px 14px; }
+.dissection-session-menu > div { position: absolute; right: 0; top: 100%; z-index: 40; min-width: 240px; padding: 6px; background: #1d2225; border: 1px solid #48545a; }
+.dissection-session-menu button { display: flex; align-items: center; gap: 8px; width: 100%; }

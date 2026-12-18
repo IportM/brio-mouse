@@ -82,9 +82,9 @@ test("symbolic-link installation roots cannot escape into another folder", async
   await assert.rejects(installData({ root, manifest, log() {}, fetchImpl: async () => new Response(zip) }), /symbolic links/);
   assert.equal(existsSync(join(external, "spc-01")), false);
 });
-test("setup installs the data but doctor remains read-only", () => {
+test("Allen setup no longer downloads dissection specimens", () => {
   const setup = readFileSync(new URL("../scripts/setup.mjs", import.meta.url), "utf8");
-  assert.match(setup, /if \(!checkOnly\) requireSuccess\(run\(process.execPath, \[resolve\(root, "web\/scripts\/download-data.mjs"\)/);
+  assert.doesNotMatch(setup, /download-data\.mjs/);
   const downloader = readFileSync(new URL("../scripts/download-data.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(downloader, /child_process|python|pip install/);
 });

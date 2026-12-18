@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { compiledModule } from "./render-module.mjs";
 const { HELP_GUIDES, validHelpProgress, helpPanelPosition } = await import(compiledModule(new URL("../src/helpGuides.ts", import.meta.url)));
 
-test("seven walkthroughs cover the principal workflows with real-control targets and explicit prerequisites", () => {
-  assert.deepEqual(HELP_GUIDES.map((guide) => guide.id), ["viewer", "import", "registration", "connectivity", "tractography", "dissection", "values"]);
+test("six walkthroughs cover the mouse workflows with real-control targets and explicit prerequisites", () => {
+  assert.deepEqual(HELP_GUIDES.map((guide) => guide.id), ["viewer", "import", "registration", "connectivity", "tractography", "values"]);
   for (const guide of HELP_GUIDES) {
     assert.ok(guide.steps.length >= 5 && guide.steps.length <= 10);
     for (const step of guide.steps) {
@@ -16,7 +16,7 @@ test("seven walkthroughs cover the principal workflows with real-control targets
   const content = JSON.stringify(HELP_GUIDES);
   assert.match(content, /already anatomically aligned/);
   assert.match(content, /not anatomical validation/);
-  assert.match(content, /not reconstructed tissue/);
+  assert.doesNotMatch(content, /Dissection mesh/);
 });
 
 test("folded layer panels remain reachable from the guides and tractography is native-first", () => {

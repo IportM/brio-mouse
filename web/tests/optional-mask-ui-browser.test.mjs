@@ -27,10 +27,8 @@ test("the actual app offers unmasked slices and late T2 mask creation without an
         : path === "/api/allen-registration/status" ? INITIAL_ALLEN_REGISTRATION_STATE
           : path === "/api/modalities/status" ? INITIAL_MODALITY_STATE
             : path === "/api/connectivity/status" ? INITIAL_CONNECTIVITY_STATE
-              : path === "/api/dissection/stages" ? { series: null }
-                : path === "/api/dissection/import/status" ? { id: null, status: "idle", message: "", logTail: [], existingStages: [] }
-                : path === "/api/environment" ? environment
-                  : path === "/api/tasks/status" ? { running: false, stopping: false, dissection: false } : null;
+              : path === "/api/environment" ? environment
+                : path === "/api/tasks/status" ? { running: false, stopping: false } : null;
     if (payload) { await route.fulfill({ json: payload }); return; }
     if (path.startsWith("/api/import/viewer/")) {
       if (path.endsWith("subject.glb")) { brainMeshes++; await route.fulfill({ status: 404 }); return; }
@@ -54,25 +52,22 @@ test("the actual app offers unmasked slices and late T2 mask creation without an
     const helpOutput = fileURLToPath(new URL("../../.tmp-registration/guided-help/", import.meta.url));
     await mkdir(helpOutput, { recursive: true });
     await page.screenshot({ path: `${helpOutput}/menu.png` });
-    await page.getByRole("button", { name: /Dissection.*Import epochs/ }).click();
+    await page.getByRole("button", { name: /Import your data.*NIfTI reference/ }).click();
     await page.getByRole("heading", { name: "Open your data", exact: true }).waitFor();
     await page.getByRole("button", { name: "My data", exact: true }).click();
     await page.locator(".my-data-dialog").getByRole("button", { name: "Import data", exact: true }).click();
-    const dataType = page.getByRole("combobox", { name: "Import data type", exact: true });
-    await page.getByRole("heading", { name: "Choose Dissection mesh", exact: true }).waitFor();
-    await dataType.selectOption("dissection");
-    await page.getByLabel("Dissection mesh files", { exact: true }).waitFor({ state: "attached" });
+    await page.getByRole("heading", { name: "Prepare a native space", exact: true }).waitFor();
+    await page.locator(".registration-file-picker input").waitFor({ state: "attached" });
     assert.equal(await page.locator(".my-data-dialog").count(), 0);
     await page.locator(".help-step").getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByRole("heading", { name: "Select the epoch files", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Choose your reference file", exact: true }).waitFor();
     await page.screenshot({ path: `${helpOutput}/step-desktop.png` });
     let fileChoosers = 0; page.on("filechooser", () => { fileChoosers++; });
     await page.getByRole("button", { name: "Focus highlighted control", exact: true }).click();
     assert.equal(fileChoosers, 0);
     await page.locator(".help-step").getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByText("Choose your mesh files first. The editable epoch list appears below the picker.", { exact: true }).waitFor();
-    assert.equal(await page.locator(".help-step").getByRole("button", { name: "Next", exact: true }).isEnabled(), false);
-    assert.equal(await page.getByRole("button", { name: "Skip step", exact: true }).isEnabled(), true);
+    await page.getByRole("heading", { name: "Check the image type", exact: true }).waitFor();
+    assert.equal(await page.locator(".data-import-dialog .registration-dialog-actions .is-primary").isEnabled(), false, "No file has been chosen or uploaded");
     await page.setViewportSize({ width: 390, height: 900 });
     await page.waitForFunction(() => {
       const bounds = document.querySelector(".help-step")?.getBoundingClientRect();

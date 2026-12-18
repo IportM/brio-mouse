@@ -1,5 +1,5 @@
-export type PerformanceScenario = "Open viewer" | "Dissection slider" | "Modality switch" | "Tractogram navigation";
-export type LoadKind = "dissection-full" | "dissection-preview" | "dissection-obj" | "dissection-obj-preview" | "modality-slice";
+export type PerformanceScenario = "Open viewer" | "Modality switch" | "Tractogram navigation";
+export type LoadKind = "modality-slice";
 export type RenderCounters = { geometries: number; textures: number; calls: number; triangles: number; lines: number; points: number };
 const percentile = (values: number[], fraction: number) => values.length ? [...values].sort((a, b) => a - b)[Math.ceil((values.length - 1) * fraction)] : null;
 

@@ -18,18 +18,18 @@ test("recording is opt-in and reports UI intervals, sampled JS heap and WebGL co
   const recorder = createPerformanceRecorder();
   recorder.frame(100); recorder.resource(500);
   assert.equal(recorder.getSnapshot().recording, false);
-  recorder.start("Dissection slider", 1000, 100);
+  recorder.start("Open viewer", 1000, 100);
   for (const value of [16, 16, 80]) recorder.frame(value);
   recorder.heap(150); recorder.longTask(75); recorder.resource(500);
-  recorder.renderer("dissection", { geometries: 3, textures: 3, calls: 1, triangles: 500, lines: 0, points: 0 });
-  recorder.renderer("dissection", { geometries: 2, textures: 2, calls: 2, triangles: 600, lines: 0, points: 0 });
+  recorder.renderer("native", { geometries: 3, textures: 3, calls: 1, triangles: 500, lines: 0, points: 0 });
+  recorder.renderer("native", { geometries: 2, textures: 2, calls: 2, triangles: 600, lines: 0, points: 0 });
   const report = recorder.stop(2000, 90);
   assert.equal(report.duration_ms, 1000);
   assert.equal(report.ui_frame_intervals.p95_ms, 80);
   assert.equal(report.ui_frame_intervals.over_50_ms, 1);
   assert.deepEqual(report.js_heap_bytes, { start: 100, end: 90, sampled_peak: 150 });
-  assert.equal(report.webgl_last_pass_peaks.dissection.geometries, 3);
-  assert.equal(report.webgl_last_pass_peaks.dissection.frames, 2);
+  assert.equal(report.webgl_last_pass_peaks.native.geometries, 3);
+  assert.equal(report.webgl_last_pass_peaks.native.frames, 2);
   assert.equal(report.resources.transfer_bytes, 500);
   assert.equal(recorder.getSnapshot().recording, false);
   recorder.resource(1000);
@@ -39,7 +39,7 @@ test("recording is opt-in and reports UI intervals, sampled JS heap and WebGL co
 test("old pending work cannot pollute a later recording", () => {
   const recorder = createPerformanceRecorder();
   recorder.start("Open viewer", 0, null);
-  const old = recorder.beginLoad("dissection-full", 1);
+  const old = recorder.beginLoad("modality-slice", 1);
   const report = recorder.stop(10, null);
   assert.equal(report.pending_loads_at_stop, 1);
   recorder.start("Modality switch", 20, null);

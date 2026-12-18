@@ -6,7 +6,7 @@ export function describeTaskFailure(message: string, logs: string[] = []): TaskF
     return { kind: "dependency", summary: "A required Python dependency is unavailable.", guidance: "Run setup in the web folder, restart BRIO Mouse, then retry." };
   }
   if (/out of memory|MemoryError|Array buffer allocation failed|allocation failed|WebGL.*context.*lost/i.test(detail)) {
-    return { kind: "memory", summary: "The operation ran out of memory or lost the graphics context.", guidance: "Close other heavy applications and retry. For dissections, try the GLB view." };
+    return { kind: "memory", summary: "The operation ran out of memory or lost the graphics context.", guidance: "Close other heavy applications and retry." };
   }
   if (/ENOSPC|No space left on device|disk (?:is )?full/i.test(detail)) {
     return { kind: "disk", summary: "There is not enough free disk space.", guidance: "Free some disk space, then retry the operation." };

@@ -4,7 +4,7 @@ import { startPerformanceRecording, stopPerformanceRecording, viewerPerformance,
 
 export default function PerformanceDialog({ onClose }: { onClose: () => void }) {
   const { recording, report } = useSyncExternalStore(viewerPerformance.subscribe, viewerPerformance.getSnapshot, viewerPerformance.getSnapshot);
-  const [scenario, setScenario] = useState<PerformanceScenario>("Dissection slider");
+  const [scenario, setScenario] = useState<PerformanceScenario>("Open viewer");
   const number = (value: number | null, unit: string) => value === null ? "Unavailable" : `${value.toFixed(1)} ${unit}`;
   const exportReport = () => {
     if (!report) return;
@@ -19,7 +19,7 @@ export default function PerformanceDialog({ onClose }: { onClose: () => void }) 
     <header className="registration-dialog-header"><h2 id="performance-title">Performance check</h2><button className="dialog-close" type="button" aria-label="Close performance check" onClick={onClose}><X size={18} /></button></header>
     <div className="registration-dialog-body performance-body">
       <label className="import-image-type">Scenario<select value={scenario} disabled={recording} onChange={(event) => setScenario(event.currentTarget.value as PerformanceScenario)}>
-        {(["Open viewer", "Dissection slider", "Modality switch", "Tractogram navigation"] as const).map((value) => <option key={value}>{value}</option>)}</select></label>
+        {(["Open viewer", "Modality switch", "Tractogram navigation"] as const).map((value) => <option key={value}>{value}</option>)}</select></label>
       <div className="performance-actions"><button type="button" disabled={recording} onClick={() => startPerformanceRecording(scenario)}><Play size={14} />Start recording</button>
         <button type="button" disabled={!recording} onClick={stopPerformanceRecording}><Square size={14} />Stop recording</button></div>
       {recording && <p role="status">Recording · 2 min maximum</p>}

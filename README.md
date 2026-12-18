@@ -3,93 +3,33 @@
 **BRIO - Brain Research, Imaging and Observation.**
 Atlas Allen, images natives, recalage, tractographie et connectivité chez la souris.
 
-## 1. Prérequis
+## Installation Et Lancement
 
-- Git et [Node.js LTS](https://nodejs.org/en/download) (22.12 minimum, avec npm).
-- Python **3.12 en 64 bits**. Sur Mac Intel : macOS 15 minimum.
-- Internet et de la place pour les bibliothèques et vos images.
-
-Inutile d'installer pnpm séparément : les commandes utilisent `npx`.
-Sous Linux, prévoir aussi le support `venv` de Python 3.12 et `libgomp1` (Debian/Ubuntu).
-
-<details>
-<summary>Installer Python 3.12 sur Mac s'il est absent</summary>
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
-uv python install 3.12
-python3.12 --version
-```
-
-</details>
-
-## 2. Installation
-
-Exécuter chaque ligne séparément et attendre sa fin. Si le projet est déjà cloné,
-se placer dans le dossier `web` existant et commencer à `npx`.
+Prérequis : Git, Node.js **22.12+** avec npm et Python **3.12 en 64 bits**.
+Sur Mac Intel : macOS 15 minimum. Sous Linux : support `venv` et `libgomp1`.
 
 ```bash
 git clone https://github.com/IportM/brio-mouse.git
 cd brio-mouse/web
 npx --yes pnpm@10 install
 npx --yes pnpm@10 run setup
-npx --yes pnpm@10 run doctor
-```
-
-`setup` installe les bibliothèques pour Allen et les images natives.
-Si une commande échoue, conserver son erreur et ne pas passer à la suivante.
-
-La dissection est une application indépendante : [BRIO Dissection](https://github.com/IportM/brio-dissection).
-Les anciennes données ne sont ni déplacées ni supprimées par cette séparation.
-Les dossiers des installations existantes peuvent garder leur nom : inutile de les renommer.
-
-## 3. Lancement
-
-Depuis le dossier `web` de BRIO Mouse :
-
-```bash
 npx --yes pnpm@10 run dev --host 127.0.0.1 --port 5173
 ```
 
-Ouvrir [http://127.0.0.1:5173/](http://127.0.0.1:5173/) (ou l'adresse annoncée par le terminal).
-Garder le terminal ouvert ; **Ctrl+C** arrête le site. Pour les lancements suivants, cette étape suffit.
+Ouvrir [http://127.0.0.1:5173/](http://127.0.0.1:5173/). **Ctrl+C** arrête le site.
+Pour les lancements suivants, seule la dernière commande est nécessaire.
+`npx --yes pnpm@10 run doctor` vérifie l'installation sans lancer de calcul.
 
-**Option avancée :** pour réutiliser un Python déjà complet sans `setup`, voir les [options Python](registration/README.md).
+Les dossiers et cookies des installations existantes doivent être conservés pour
+retrouver leurs données. Inutile de renommer un ancien dossier GameBrain.
 
-Les données sont désormais séparées par navigateur : garder ses cookies pour les retrouver.
-Les sessions existantes sont transférées automatiquement vers des dossiers courts au démarrage.
-Les anciennes données hors session restent sur le disque, sans attribution automatique. Voir les [sessions privées](web/server/README.md).
+## Documentation
 
-## Version de production locale
+- [Installation, mise à jour et Python existant](docs/setup.md)
+- [Architecture et tests](docs/development.md)
+- [Serveur, sessions privées et partage HTTPS](docs/server.md)
+- [Maintenance des ressources Allen](docs/maintenance.md)
+- [Audits, performances et historique](docs/README.md)
 
-Arrêter le serveur de développement, puis depuis `web` :
-
-```bash
-npx --yes pnpm@10 run build
-npx --yes pnpm@10 start
-```
-
-Même adresse : [http://127.0.0.1:5173/](http://127.0.0.1:5173/). Toujours **local uniquement**, sans accès public.
-Pour protéger aussi l'accès local, remplacer `start` par `run start:protected` : le terminal
-demande un mot de passe d'au moins 16 caractères, sans l'afficher ni l'enregistrer.
-Un seul serveur à la fois sur les mêmes données. Voir les [détails du serveur](web/server/README.md).
-
-## Partage HTTPS Temporaire
-
-Arrêter le site local. Installer [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) une fois
-(Windows : `winget install --id Cloudflare.cloudflared -e`, puis rouvrir le terminal).
-Depuis `web` :
-
-```bash
-npx --yes pnpm@10 run build
-npx --yes pnpm@10 run start:public
-```
-
-Choisir un mot de passe de 16 caractères minimum dans le terminal. Partager le lien HTTPS
-affiché et transmettre le mot de passe séparément. **Ctrl+C** ferme l'accès public.
-Le lancement local habituel reste sans mot de passe.
-
-Ce lien de test change à chaque lancement : les navigateurs ne retrouvent pas automatiquement
-leurs données sur une nouvelle adresse (elles restent sur le serveur). Des limites Cloudflare
-s'appliquent, notamment aux gros imports. Voir les [limites du partage](web/server/README.md#temporary-https-sharing).
+Les meshes et epochs de dissection s'utilisent dans l'application indépendante
+[BRIO Dissection](https://github.com/IportM/brio-dissection).

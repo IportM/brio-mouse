@@ -57,11 +57,11 @@ test("connectivity favours the 3D injection catalogue before selecting and loadi
   assert.match(steps.at(-1).text, /By identifier/);
 });
 
-test("value extraction leaves dissection through the native view, never through Import data", () => {
+test("value extraction uses the native view, never the Import data command", () => {
   const steps = HELP_GUIDES.find((guide) => guide.id === "values").steps;
   assert.deepEqual(steps[0].targets, ["[data-tour='native-view']"]);
   assert.equal(steps[0].advanceWhen, "[data-tour='native-view'][aria-pressed='true']");
-  assert.match(steps[0].text, /not from dissection meshes/);
+  assert.match(steps[0].text, /NIfTI voxels/);
   assert.deepEqual(steps[1].targets, ["[data-help-entry='my-data']"]);
   assert.match(steps[2].text, /Allen registration must be Ready/);
   assert.equal(steps[2].advanceWhen, "[data-tour='scalar-volume']");

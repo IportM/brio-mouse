@@ -42,7 +42,7 @@ test("advanced controls are shared and closed by default, without losing their c
   const html = renderToStaticMarkup(createElement(ViewerAdvancedControls, null, "Inspect open boundaries"));
   assert.match(html, /<summary>Advanced<\/summary>/);
   assert.doesNotMatch(html, /<details[^>]*\bopen\b/);
-  for (const file of ["NativeViewer.tsx", "DissectionViewer.tsx"]) assert.match(readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), /<ViewerAdvancedControls>/);
+  assert.match(readFileSync(new URL("../src/NativeViewer.tsx", import.meta.url), "utf8"), /<ViewerAdvancedControls>/);
 });
 
 test("adding a space saves settings before upload and attachment file choice cannot invoke it", () => {

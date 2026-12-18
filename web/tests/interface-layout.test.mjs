@@ -11,7 +11,6 @@ let playwright;
 try { playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright"); } catch { /* Optional browser check. */ }
 const { default: MyDataDialog } = await import(compiledModule(new URL("../src/MyDataDialog.tsx", import.meta.url)));
 const { default: PerformanceDialog } = await import(compiledModule(new URL("../src/PerformanceDialog.tsx", import.meta.url)));
-const { default: DissectionImportPanel } = await import(compiledModule(new URL("../src/DissectionImportPanel.tsx", import.meta.url)));
 const { viewerPerformance } = await import(compiledModule(new URL("../src/viewerPerformance.ts", import.meta.url)));
 
 test("data and performance dialogs fit desktop and mobile using synthetic data only", { skip: !playwright }, async () => {
@@ -27,14 +26,12 @@ test("data and performance dialogs fit desktop and mobile using synthetic data o
     spaces: { activeId: "fa", limit: 5, spaces: [{ id: "fa", name: "Synthetic_FA_reference_with_a_very_long_filename.nii.gz", kind: "scalar" }, { id: "rare", name: "Synthetic RARE", kind: "anatomical" }] },
     onClose: noop, onViewReference: noop, onImportSpace: noop, onAdd: noop, onRegistration: noop, onDeleteReference: noop, onViewModality: noop, onDeleteModality: noop,
   }));
-  viewerPerformance.start("Dissection slider", 0, null);
+  viewerPerformance.start("Open viewer", 0, null);
   viewerPerformance.frame(16); viewerPerformance.frame(70);
   viewerPerformance.stop(20000, null);
   const performance = renderToStaticMarkup(createElement(PerformanceDialog, { onClose: noop }));
-  const meshPanel = renderToStaticMarkup(createElement(DissectionImportPanel, { disabled: false, onClose: noop, onOpen: async () => {}, onStop: noop }));
-  const mesh = `<div class="registration-overlay"><section class="registration-dialog data-import-dialog" role="dialog"><header class="registration-dialog-header"><h2>Import data</h2></header><label class="data-import-kind">Data type<select><option>Dissection mesh</option></select></label>${meshPanel}</section></div>`;
   try {
-    for (const [label, html] of [["my-data", hub], ["performance", performance], ["dissection-import", mesh]]) {
+    for (const [label, html] of [["my-data", hub], ["performance", performance]]) {
       for (const width of [1280, 390, 320]) {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
         await page.setContent(`<html><head><style>${styles}</style></head><body><main class="app-shell">${html}</main></body></html>`);

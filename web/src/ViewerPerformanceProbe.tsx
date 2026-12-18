@@ -1,7 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { viewerPerformance } from "./viewerPerformance";
 
-export default function ViewerPerformanceProbe({ view }: { view: "allen" | "native" | "dissection" }) {
+export default function ViewerPerformanceProbe({ view }: { view: "allen" | "native" }) {
   const gl = useThree((state) => state.gl);
   useFrame(() => {
     const target = viewerPerformance.getSnapshot();

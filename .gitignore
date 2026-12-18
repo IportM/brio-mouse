@@ -2,6 +2,8 @@
 Diff/
 Mesh/
 Bradipho/
+# Ignored leftovers of the old source snapshot (build caches only); sources live in BRIO Dissection.
+/dissection/
 .agents/
 .env
 .env.*

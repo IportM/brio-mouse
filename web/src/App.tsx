@@ -1018,7 +1018,7 @@ export default function App() {
       try {
         const response = await fetch("/api/tasks/status", { cache: "no-store" });
         if (!response.ok) return;
-        const payload = await response.json() as { running: boolean; dissection?: boolean };
+        const payload = await response.json() as { running: boolean };
         if (!cancelled) setServerTasksRunning(payload.running);
       } catch { /* The existing dialogs report server connectivity errors. */ }
     };

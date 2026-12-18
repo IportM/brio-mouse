@@ -64,7 +64,7 @@ export default function App() {
     <header className="topbar">
       <div className="topbar-heading">
       <GuidedHelp />
-      <div className="title-block"><p className="eyebrow">Photogrammetry</p><h1>Dissection</h1></div>
+      <div className="title-block"><p className="eyebrow">Photogrammetry</p><h1 title="Brain Research, Imaging and Observation">BRIO Dissection</h1></div>
       </div>
       <div className="topbar-actions">
         <button type="button" className="registration-button" data-tour="import-data" onClick={() => { setPerformanceOpen(false); setOpen(true); }}>Import data</button>

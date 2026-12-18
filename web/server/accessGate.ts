@@ -2,9 +2,9 @@ import { randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const lifetime = 12 * 60 * 60_000;
-const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GameBrain - Sign in</title><style>
+const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BRIO Mouse - Sign in</title><style>
 *{box-sizing:border-box}body{margin:0;background:#101515;color:#edf2f2;font:14px system-ui;min-height:100vh;display:grid;place-items:center;padding:24px}main{width:100%;max-width:360px}h1{font-size:24px}label{display:block;margin:24px 0 8px}input,button{width:100%;border:1px solid #48545a;border-radius:4px;padding:12px;font:inherit}input{background:#171d1f;color:#fff}button{margin-top:16px;background:#28505c;color:#fff;font-weight:600;cursor:pointer}input:focus-visible,button:focus-visible{outline:2px solid #58bad0;outline-offset:3px}p{color:#adbabc;line-height:1.5}
-</style><main><h1>GameBrain</h1><p>Private testing access</p><!-- feedback --><form method="post" action="/auth/login"><label for="password">Access password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="512" autofocus><button type="submit">Sign in</button></form></main></html>`;
+</style><main><h1>BRIO Mouse</h1><p>Private testing access</p><!-- feedback --><form method="post" action="/auth/login"><label for="password">Access password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="512" autofocus><button type="submit">Sign in</button></form></main></html>`;
 
 export function createAccessGate(password: string | undefined, secure = false) {
   if (password === undefined) return null;
@@ -72,7 +72,7 @@ export function createAccessGate(password: string | undefined, secure = false) {
     }
     if (authenticated) return false;
     if (path === "/" || path === "/index.html") redirect("/auth/login");
-    else reply(401, "Sign in to GameBrain first.");
+    else reply(401, "Sign in to BRIO Mouse first.");
     return true;
   };
 }

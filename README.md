@@ -1,4 +1,7 @@
-# GameBrain
+# BRIO Mouse
+
+**BRIO - Brain Research, Imaging and Observation.**
+Atlas Allen, images natives, recalage, tractographie et connectivité chez la souris.
 
 ## 1. Prérequis
 
@@ -24,11 +27,11 @@ python3.12 --version
 ## 2. Installation
 
 Exécuter chaque ligne séparément et attendre sa fin. Si le projet est déjà cloné,
-se placer dans `GameBrain/web` et commencer à `npx`.
+se placer dans le dossier `web` existant et commencer à `npx`.
 
 ```bash
-git clone https://github.com/IportM/GameBrain.git
-cd GameBrain/web
+git clone https://github.com/IportM/brio-mouse.git
+cd brio-mouse/web
 npx --yes pnpm@10 install
 npx --yes pnpm@10 run setup
 npx --yes pnpm@10 run doctor
@@ -37,12 +40,13 @@ npx --yes pnpm@10 run doctor
 `setup` installe les bibliothèques pour Allen et les images natives.
 Si une commande échoue, conserver son erreur et ne pas passer à la suivante.
 
-La dissection est désormais une application indépendante : voir [son README](dissection/README.md).
+La dissection est une application indépendante : [BRIO Dissection](https://github.com/IportM/brio-dissection).
 Les anciennes données ne sont ni déplacées ni supprimées par cette séparation.
+Les dossiers des installations existantes peuvent garder leur nom : inutile de les renommer.
 
 ## 3. Lancement
 
-Depuis `GameBrain/web` :
+Depuis le dossier `web` de BRIO Mouse :
 
 ```bash
 npx --yes pnpm@10 run dev --host 127.0.0.1 --port 5173

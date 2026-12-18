@@ -106,8 +106,13 @@ or change dataset licenses as part of the split.
   and scientific appearance. Windows was tested here, not macOS/Linux.
 - The standalone app's first local launch reuses the already installed Python
   through `GAMEBRAIN_PYTHON`; a clean installation uses its own mesh-only setup.
-- The new repository is local only until its GitHub name is chosen and published.
-  The original `main` and integrated snapshot tag remain unchanged.
+- Published project names: BRIO Mouse (`IportM/brio-mouse`, formerly `IportM/GameBrain`)
+  and BRIO Dissection (`IportM/brio-dissection`). The integrated snapshot tag is retained.
+  Local folders and legacy cookies/environment variables keep their existing names
+  to preserve paths and browser ownership.
+- BraDiPho release assets remain in the renamed `brio-mouse` repository. The
+  downloader uses that canonical host and still accepts historical manifests.
+  Published archives, labels and checksums are not rewritten or moved.
 - Both apps have independent compute queues. On the same host, avoid starting
   two heavy calculations simultaneously until their combined memory use is measured.
 - Do not delete the original datasets or the integrated checkpoint yet. The

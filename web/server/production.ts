@@ -136,7 +136,7 @@ async function main() {
   try {
     await new Promise<void>((done, fail) => { application.server.once("error", fail); application.server.listen(port, host, done); });
   } catch (error) { await application.close(); throw error; }
-  console.log(origin ? `GameBrain public (HTTPS proxy only): ${origin}` : `GameBrain production (local only): http://${host}:${port}/`);
+  console.log(origin ? `BRIO Mouse public (HTTPS proxy only): ${origin}` : `BRIO Mouse production (local only): http://${host}:${port}/`);
   console.log(accessPassword === undefined ? "Access password: disabled (local testing only)." : "Access password: enabled.");
   const shutdown = () => { void application.close().then(() => process.exit(0)).catch((error) => { console.error(error.message); process.exit(1); }); };
   process.once("SIGINT", shutdown); process.once("SIGTERM", shutdown);

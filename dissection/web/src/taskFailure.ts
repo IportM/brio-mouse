@@ -3,7 +3,7 @@ export type TaskFailure = { kind: string; summary: string; guidance: string };
 export function describeTaskFailure(message: string, logs: string[] = []): TaskFailure {
   const detail = [message, ...logs].join("\n");
   if (/ModuleNotFoundError|No module named|d[ée]pendance Python manquante|Python (?:executable|interpreter).*not found|Install Python|requirements-extraction/i.test(detail)) {
-    return { kind: "dependency", summary: "A required Python dependency is unavailable.", guidance: "Run setup in the web folder, restart GameBrain, then retry." };
+    return { kind: "dependency", summary: "A required Python dependency is unavailable.", guidance: "Run setup in the web folder, restart BRIO Dissection, then retry." };
   }
   if (/out of memory|MemoryError|Array buffer allocation failed|allocation failed|WebGL.*context.*lost/i.test(detail)) {
     return { kind: "memory", summary: "The operation ran out of memory or lost the graphics context.", guidance: "Close other heavy applications and retry. For dissections, try the GLB view." };
@@ -12,7 +12,7 @@ export function describeTaskFailure(message: string, logs: string[] = []): TaskF
     return { kind: "disk", summary: "There is not enough free disk space.", guidance: "Free some disk space, then retry the operation." };
   }
   if (/Failed to fetch|fetch failed|NetworkError|Load failed|network request failed|Transfert du fichier interrompu|File transfer interrupted|ECONNREFUSED|ERR_CONNECTION/i.test(detail)) {
-    return { kind: "connection", summary: "GameBrain could not reach the server.", guidance: "Check the connection and that GameBrain is running, then retry. A calculation may still be running on the server." };
+    return { kind: "connection", summary: "BRIO Dissection could not reach the server.", guidance: "Check the connection and that BRIO Dissection is running, then retry. A calculation may still be running on the server." };
   }
   if (/\bHTTP (?:502|503|504)\b|timed? out|timeout|d[ée]pass[ée].*limite/i.test(detail)) {
     return { kind: "timeout", summary: "The server is unavailable or did not respond in time.", guidance: "Check the operation status before starting it again; preparation may still be running." };
@@ -36,7 +36,7 @@ export function describeTaskFailure(message: string, logs: string[] = []): TaskF
     return { kind: "mismatch", summary: "These data do not match the expected image or model.", guidance: "Check that the files belong to the same dataset and that any required alignment has been completed." };
   }
   if (/unexpected token.*<|is not valid JSON|Unexpected end of JSON/i.test(detail)) {
-    return { kind: "response", summary: "The server returned an unreadable response.", guidance: "Check that the GameBrain server is running, then retry." };
+    return { kind: "response", summary: "The server returned an unreadable response.", guidance: "Check that the BRIO Dissection server is running, then retry." };
   }
   const technical = /Traceback|\w+(?:Error|Exception):|[A-Z]:[\\/]|\/(?:Users|home|var)\/|\n/i.test(message);
   return { kind: "other", summary: message && message.length <= 200 && !technical ? message : "The operation could not be completed.",

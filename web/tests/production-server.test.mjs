@@ -277,7 +277,7 @@ test("server lock prevents two API runtimes on the same data and is released exp
   const root = mkdtempSync(join(tmpdir(), "gamebrain-server-lock-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const release = acquireServerLock(root);
-  assert.throws(() => acquireServerLock(root), /Another GameBrain server/);
+  assert.throws(() => acquireServerLock(root), /Another BRIO Mouse server/);
   release(); release();
   const next = acquireServerLock(root); next();
   assert.equal(existsSync(join(root, "registration/sessions/.server.lock")), false);

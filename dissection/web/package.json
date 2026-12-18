@@ -1,5 +1,5 @@
 {
-  "name": "gamebrain-dissection", "version": "0.1.0", "private": true, "type": "module",
+  "name": "brio-dissection-web", "version": "0.1.0", "private": true, "type": "module",
   "scripts": {
     "setup": "node scripts/setup.mjs", "doctor": "node scripts/setup.mjs --check",
     "download:data": "node scripts/download-data.mjs", "prepare:bradipho": "node scripts/prepare-bradipho.mjs",

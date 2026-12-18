@@ -68,7 +68,7 @@ export function createBrowserSessions(projectRoot: string, create: (root: string
           }
         }
         if (!token || !directory) {
-          if (request.method !== "GET") { send(response, 403, "Open GameBrain in this browser before modifying data. Cookies must be enabled."); return; }
+          if (request.method !== "GET") { send(response, 403, "Open BRIO Mouse in this browser before modifying data. Cookies must be enabled."); return; }
           if (active.size >= (options.maxActive ?? 16)) { send(response, 503, "The server is at capacity. Please retry later."); return; }
           token = randomBytes(32).toString("hex");
           directory = storage.create(ownerFor(token), new Date(now()).toISOString());

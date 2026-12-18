@@ -6,7 +6,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invali
 const password = process.env.GAMEBRAIN_ACCESS_PASSWORD;
 delete process.env.GAMEBRAIN_ACCESS_PASSWORD;
 const app = createProductionServer(resolve(dirname(fileURLToPath(import.meta.url)), "../.."), undefined, password);
-app.server.listen(port, "127.0.0.1", () => console.log(`Dissection: http://127.0.0.1:${port}/`));
+app.server.listen(port, "127.0.0.1", () => console.log(`BRIO Dissection: http://127.0.0.1:${port}/`));
 const stop = () => { void app.close().then(() => process.exit(0)).catch((error) => { console.error(error); process.exit(1); }); };
 app.server.once("error", (error) => { console.error(error); stop(); });
 process.once("SIGINT", stop); process.once("SIGTERM", stop);

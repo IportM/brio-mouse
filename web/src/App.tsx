@@ -2031,7 +2031,7 @@ export default function App() {
           <p className="eyebrow">
             {viewerSource === "subject" ? t("Image NIfTI importée") : t(`Allen Mouse Brain Atlas / ${sliceResolution} um`)}
           </p>
-          <h1>{t("Atlas anatomique")}</h1>
+          <h1 title="Brain Research, Imaging and Observation">BRIO Mouse</h1>
         </div>
         </div>
         <div className="topbar-actions">

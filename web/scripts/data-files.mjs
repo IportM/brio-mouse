@@ -3,7 +3,8 @@ import { createReadStream, lstatSync, mkdirSync, openSync, writeSync, closeSync,
 import { dirname, resolve, sep } from "node:path";
 import { Unzip, UnzipInflate } from "fflate";
 
-export const DATA_REPOSITORY = "IportM/GameBrain";
+export const DATA_REPOSITORY = "IportM/brio-mouse";
+const DATA_REPOSITORY_ALIASES = new Set([DATA_REPOSITORY, "IportM/GameBrain"]);
 export function safeDataPath(root, path) {
   if (typeof path !== "string" || !/^spc-0[12]\/[A-Za-z0-9._/-]+$/.test(path) || path.split("/").some((part) => !part || part === "." || part === ".." || part.endsWith(".") || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part))) throw new Error("Unsafe dataset path");
   const destination = resolve(root, path);
@@ -19,7 +20,7 @@ export function noLinks(path) {
   }
 }
 export function validateDataManifest(value) {
-  if (value?.version !== 1 || value.repository !== DATA_REPOSITORY || !/^bradipho-data-v[0-9]+$/.test(value.release) || !Array.isArray(value.archives) || !value.archives.length || value.archives.length > 200) throw new Error("Invalid bundled dataset manifest");
+  if (value?.version !== 1 || !DATA_REPOSITORY_ALIASES.has(value.repository) || !/^bradipho-data-v[0-9]+$/.test(value.release) || !Array.isArray(value.archives) || !value.archives.length || value.archives.length > 200) throw new Error("Invalid bundled dataset manifest");
   const paths = new Set(), names = new Set();
   for (const archive of value.archives) {
     if (!/^bradipho-data-v[0-9]+-part-[0-9]{3}\.zip$/.test(archive.name) || names.has(archive.name) || !Number.isSafeInteger(archive.bytes) || archive.bytes < 1 || archive.bytes >= 2 * 1024 ** 3 || !/^[a-f0-9]{64}$/.test(archive.sha256) || !Array.isArray(archive.files) || !archive.files.length || archive.files.length > 10000) throw new Error("Invalid dataset archive metadata");

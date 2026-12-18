@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zipSync, strToU8 } from "fflate";
 import { installData } from "../scripts/download-data.mjs";
-import { validateDataManifest, safeDataPath } from "../scripts/data-files.mjs";
+import { DATA_REPOSITORY, validateDataManifest, safeDataPath } from "../scripts/data-files.mjs";
 
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 function fixture(t) {
@@ -22,9 +22,18 @@ function fixture(t) {
   const manifest = { version: 1, repository: "IportM/GameBrain", release: "bradipho-data-v1", archives: [archive] };
   return { root, files, zip, archive, manifest };
 }
+
+test("BRIO uses the renamed data host while accepting unchanged legacy manifests", (t) => {
+  const { manifest } = fixture(t);
+  assert.equal(DATA_REPOSITORY, "IportM/brio-mouse");
+  assert.equal(validateDataManifest(manifest), manifest);
+  const renamed = { ...manifest, repository: DATA_REPOSITORY };
+  assert.equal(validateDataManifest(renamed), renamed);
+  assert.throws(() => validateDataManifest({ ...manifest, repository: "IportM/brio-dissection" }), /Invalid/);
+});
 test("data-only install streams verified files, preserves unrelated data and skips valid local files", async (t) => {
   const { root, files, zip, manifest } = fixture(t); let requests = 0;
-  const options = { root, manifest, log() {}, fetchImpl: async (url) => { requests++; assert.match(url, /^https:\/\/github.com\/IportM\/GameBrain\/releases\/download\//); return new Response(zip); } };
+  const options = { root, manifest, log() {}, fetchImpl: async (url) => { requests++; assert.match(url, /^https:\/\/github.com\/IportM\/brio-mouse\/releases\/download\//); return new Response(zip); } };
   const keep = join(root, "Bradipho/prepared/spc-01/custom.txt"); mkdirSync(join(keep, ".."), { recursive: true }); writeFileSync(keep, "keep");
   const first = await installData(options);
   assert.equal(first.downloaded, 4); assert.equal(requests, 1);
@@ -82,7 +91,7 @@ test("symbolic-link installation roots cannot escape into another folder", async
   await assert.rejects(installData({ root, manifest, log() {}, fetchImpl: async () => new Response(zip) }), /symbolic links/);
   assert.equal(existsSync(join(external, "spc-01")), false);
 });
-test("Allen setup no longer downloads dissection specimens", () => {
+test("setup keeps the data-only downloader separate from Python installation", () => {
   const setup = readFileSync(new URL("../scripts/setup.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(setup, /download-data\.mjs/);
   const downloader = readFileSync(new URL("../scripts/download-data.mjs", import.meta.url), "utf8");

@@ -1,6 +1,5 @@
 import { type ChildProcessWithoutNullStreams } from "node:child_process";
-import { serveDissection } from "./dissection";
-import { createDissectionImport } from "./dissectionImport";
+import { createDissectionWorkspaceApi } from "./dissectionApi";
 import { createNativeSpaces, MAX_NATIVE_SPACES } from "./nativeSpaces";
 import {
   createWriteStream,
@@ -733,9 +732,8 @@ export function createWorkspaceApi(
     });
   };
 
-  const dissectionImport = createDissectionImport(dataRoot, tasks, {
+  const dissectionImport = createDissectionWorkspaceApi(projectRoot, dataRoot, tasks, {
     disk,
-    projectRoot, readOnlyReferences: dataRoot !== projectRoot,
     python: () => python,
     busy: () => Boolean(maintenanceMessage) || tasks.active(nativeRegionWorker) || importingImage() || nativeRegionsBusy() || measurements.inUse(),
   });
@@ -764,16 +762,14 @@ export function createWorkspaceApi(
     },
     async handle(request: IncomingMessage, response: ServerResponse, next: () => void) {
         const requestGeneration = cancellationGeneration;
-        if (disk && request.method === "POST" && (/^\/api\/(?:import\/(?:start|brain-mask|fa|rgb|tractograms)|modalities\/import)$/.test(request.url ?? "")
-          || request.url?.startsWith("/api/dissection/import/"))) {
+        if (disk && request.method === "POST" && /^\/api\/(?:import\/(?:start|brain-mask|fa|rgb|tractograms)|modalities\/import)$/.test(request.url ?? "")) {
           try { disk.check(Number(request.headers["content-length"] ?? 0)); }
           catch (error) {
             response.statusCode = 507; response.setHeader("Content-Type", "application/json; charset=utf-8");
             response.end(JSON.stringify({ message: error instanceof Error ? error.message : "Disk space check failed." })); return;
           }
         }
-        if (request.url?.startsWith("/api/dissection/import/") && await dissectionImport.handle(request, response)) return;
-        if (serveDissection(request, response, dataRoot, projectRoot)) return;
+        if (request.url?.startsWith("/api/dissection/") && await dissectionImport.handle(request, response)) return;
         if (dissectionImport.busy() && request.url?.startsWith("/api/") && request.method !== "GET" && request.url !== "/api/tasks/cancel") {
           response.statusCode = 409;
           response.setHeader("Content-Type", "application/json; charset=utf-8");

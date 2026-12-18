@@ -125,4 +125,3 @@ export function productionOptions(args: string[], env = process.env) {
   if (env.GAMEBRAIN_PUBLIC_ORIGIN !== undefined) throw new Error("Use --public with GAMEBRAIN_PUBLIC_ORIGIN.");
   return { port, host: "127.0.0.1" };
 }
-

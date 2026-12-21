@@ -4,6 +4,9 @@ Mesh/
 Bradipho/
 # Ignored leftovers of the old source snapshot (build caches only); sources live in BRIO Dissection.
 /dissection/
+
+# Prepared reference atlas (originals stay in ignored data-source/).
+/web/public/duke/
 .agents/
 .env
 .env.*

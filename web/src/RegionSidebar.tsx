@@ -8,7 +8,8 @@ type Region = Pick<DetailedAnnotationStructure, "id" | "name" | "acronym" | "col
 
 export default function RegionSidebar({ available, structures, detailRegion, selections, selectedId, selectedIds,
   selectedSides, hemisphereControls, bilateral, onBilateral, search, onSearch, wholeBrainVisible,
-  onWholeBrain, onReset, onHover, onSelect, isolated, onIsolate, onRemove, regionById }: {
+  onWholeBrain, onReset, onHover, onSelect, isolated, onIsolate, onRemove, regionById, atlasLabel = "Allen" }: {
+  atlasLabel?: string;
   available: boolean; structures: DetailedAnnotationStructure[]; detailRegion: Region | null;
   selections: SelectedRegion[]; selectedId: number | null; selectedIds: ReadonlySet<number>;
   selectedSides: ReadonlyMap<number, string>; hemisphereControls: boolean;
@@ -38,6 +39,7 @@ export default function RegionSidebar({ available, structures, detailRegion, sel
         </button>
       </div>
       <div className="region-picker-list">{structures.length ? <RegionTree onHover={onHover} onSelect={onSelect}
+        identifierLabel={atlasLabel} label={`${atlasLabel} region tree`}
         search={search} selectedId={selectedId} selectedIds={selectedIds} selectedSides={selectedSides}
         hemisphereControls={hemisphereControls} selections={selections} structures={structures} />
         : <p className="region-search-empty">{t("Chargement des annotations")}</p>}

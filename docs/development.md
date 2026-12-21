@@ -45,14 +45,14 @@ reste manuelle.
 
 ## Séparation Des Projets
 
-BRIO Mouse ne contient plus l'interface, le serveur, les conversions ou les tests
+MouseBrainStudio ne contient plus l'interface, le serveur, les conversions ou les tests
 propres à la dissection. Ils sont conservés dans le dépôt autonome
-[BRIO Dissection](https://github.com/IportM/brio-dissection), y compris ses tests
+[BraDIPhoStudio](https://github.com/IportM/BraDIPhoStudio), y compris ses tests
 Python et outils de publication de données.
 
-Les publications BraDiPho existantes restent dans les releases GitHub de BRIO Mouse :
+Les publications BraDiPho existantes restent dans les releases GitHub de MouseBrainStudio :
 retirer le code du dépôt ne supprime pas les fichiers d'une release. Le programme
-de téléchargement de BRIO Dissection continue d'utiliser leurs adresses et
+de téléchargement de BraDIPhoStudio continue d'utiliser leurs adresses et
 empreintes historiques. Ne pas supprimer ces releases.
 
 Le code temporaire `dissection/` n'est plus suivi par Git. D'éventuels caches de

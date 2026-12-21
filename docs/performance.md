@@ -26,4 +26,4 @@ passages avec cache chaud. Ne pas importer de nouvelles données pendant la mesu
 
 **État : mesures réelles à collecter. Aucun gain chiffré n'est encore revendiqué.**
 
-Le parcours des epochs de dissection appartient à [BRIO Dissection](https://github.com/IportM/brio-dissection), pas à BRIO Mouse.
+Le parcours des epochs de dissection appartient à [BraDIPhoStudio](https://github.com/IportM/BraDIPhoStudio), pas à MouseBrainStudio.

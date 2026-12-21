@@ -101,6 +101,24 @@ test("production keeps browser sessions isolated and refuses foreign Host and Or
   assert.deepEqual(f.app.server.address(), null);
 });
 
+test("Duke installed after a build is read-only and cannot expose source data or linked private files", async (t) => {
+  const f = await fixture(t); if (!f) return;
+  const duke = join(f.root, "web/public/duke");
+  mkdirSync(join(duke, "versions/v1-test"), { recursive: true });
+  writeFileSync(join(duke, "manifest.json"), '{"id":"duke"}');
+  writeFileSync(join(duke, "versions/v1-test/labels.bin"), "0123456789");
+  assert.equal((await send(f.port, "/duke/manifest.json")).text, '{"id":"duke"}');
+  assert.equal((await send(f.port, "/duke/versions/v1-test/labels.bin", { headers: { range: "bytes=2-5" } })).text, "2345");
+  assert.equal((await send(f.port, "/duke/manifest.json", { method: "DELETE" })).status, 405);
+  for (const path of ["/data-source/duke/original-15um/source.raw", "/duke/.prepare.lock", "/duke/versions/v1-test/partial.bin.part", "/duke/..%2f..%2fprivate.json"]) {
+    assert.ok([400, 404].includes((await send(f.port, path)).status));
+  }
+  writeFileSync(join(f.root, "private.json"), "PRIVATE");
+  try { symlinkSync(f.root, join(duke, "linked"), process.platform === "win32" ? "junction" : "dir"); }
+  catch (error) { if (["EACCES", "EPERM"].includes(error.code)) { t.skip("Link creation unavailable"); return; } throw error; }
+  assert.equal((await send(f.port, "/duke/linked/private.json")).status, 404);
+});
+
 test("a linked public asset cannot escape the compiled directory", async (t) => {
   const f = await fixture(t); if (!f) return;
   const outside = join(f.root, "private.json"); writeFileSync(outside, "PRIVATE");
@@ -277,7 +295,7 @@ test("server lock prevents two API runtimes on the same data and is released exp
   const root = mkdtempSync(join(tmpdir(), "gamebrain-server-lock-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const release = acquireServerLock(root);
-  assert.throws(() => acquireServerLock(root), /Another BRIO Mouse server/);
+  assert.throws(() => acquireServerLock(root), /Another MouseBrainStudio server/);
   release(); release();
   const next = acquireServerLock(root); next();
   assert.equal(existsSync(join(root, "registration/sessions/.server.lock")), false);

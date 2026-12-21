@@ -14,7 +14,7 @@ export function acquireServerLock(projectRoot: string, storageDirectory?: string
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     let owner = "unknown";
     try { if (!lstatSync(file).isSymbolicLink() && lstatSync(file).size < 1024) owner = String(JSON.parse(readFileSync(file, "utf8")).pid); } catch { /* Do not trust a damaged lock. */ }
-    throw new Error(`Another BRIO Mouse server may be using these data (PID ${owner}). Stop it before starting a new server. After a crash, confirm that process is stopped before removing ${file}.`);
+    throw new Error(`Another MouseBrainStudio server may be using these data (PID ${owner}). Stop it before starting a new server. After a crash, confirm that process is stopped before removing ${file}.`);
   }
   try { writeFileSync(fd, JSON.stringify({ pid: process.pid, token })); }
   finally { closeSync(fd); }

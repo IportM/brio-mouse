@@ -45,10 +45,10 @@ et ne pas enchaîner les étapes tant que la commande n'a pas réussi.
 ## Installation Existante
 
 Arrêter le serveur avant de mettre à jour le code. L'ancien dépôt GameBrain est
-devenu BRIO Mouse ; il n'est pas nécessaire de renommer son dossier local :
+devenu MouseBrainStudio ; il n'est pas nécessaire de renommer son dossier local :
 
 ```bash
-git remote set-url origin https://github.com/IportM/brio-mouse.git
+git remote set-url origin https://github.com/IportM/MouseBrainStudio.git
 git switch main
 git pull --ff-only
 cd web
@@ -59,5 +59,5 @@ npx --yes pnpm@10 run dev --host 127.0.0.1 --port 5173
 Conserver les cookies et les dossiers de données. Le nettoyage du code ne déplace
 pas `.gb`, les imports, les recalages, `Diff`, `Mesh` ou `Bradipho`.
 Les anciennes commandes de dissection s'utilisent désormais dans le dépôt
-[BRIO Dissection](https://github.com/IportM/brio-dissection), qui conserve ses
+[BraDIPhoStudio](https://github.com/IportM/BraDIPhoStudio), qui conserve ses
 propres outils de téléchargement et de maintenance.

@@ -11,7 +11,7 @@ const entry = join(root, "web/server-dist/production.js");
 if (process.argv.length > 2) throw new Error("Usage: pnpm run start:public (no arguments).");
 if (!existsSync(entry) || !existsSync(join(root, "web/dist/index.html"))) throw new Error("Run pnpm run build first.");
 if (existsSync(join(root, "registration/sessions/.server.lock")) || existsSync(resolve(root, process.env.GAMEBRAIN_DATA_DIR || ".gb", ".server.lock"))) {
-  throw new Error("Stop the current BRIO Mouse server first. Existing locks are never removed automatically.");
+  throw new Error("Stop the current MouseBrainStudio server first. Existing locks are never removed automatically.");
 }
 const executable = process.env.GAMEBRAIN_CLOUDFLARED || "cloudflared";
 const cleanEnv = { ...process.env };
@@ -27,7 +27,7 @@ const temporary = mkdtempSync(join(tmpdir(), "gamebrain-tunnel-"));
 const config = join(temporary, "config.yml");
 writeFileSync(config, "{}\n", { mode: 0o600 });
 // Reserve an unused loopback port with a closed gate before any tunnel exists.
-const guard = createServer((_req, res) => { res.writeHead(503, { "Cache-Control": "no-store" }); res.end("BRIO Mouse is starting."); });
+const guard = createServer((_req, res) => { res.writeHead(503, { "Cache-Control": "no-store" }); res.end("MouseBrainStudio is starting."); });
 let tunnel, server, stopping;
 const exited = (child) => !child || !child.pid || child.exitCode !== null || child.signalCode !== null;
 const waitForExit = (child) => exited(child) ? Promise.resolve() : new Promise((done) => child.once("exit", done));
@@ -74,7 +74,7 @@ try {
   });
   password = undefined;
   // A lost launcher also removes public access and asks the app to shut down.
-  tunnel.once("exit", () => { if (!stopping) { console.error("HTTPS tunnel disconnected; stopping BRIO Mouse."); process.exitCode = 1; void stop(); } });
+  tunnel.once("exit", () => { if (!stopping) { console.error("HTTPS tunnel disconnected; stopping MouseBrainStudio."); process.exitCode = 1; void stop(); } });
   await new Promise((done, fail) => {
     const timer = setTimeout(() => fail(new Error("The protected server did not start within 90 seconds.")), 90_000);
     server.once("error", (error) => { clearTimeout(timer); fail(error); });

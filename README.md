@@ -1,6 +1,6 @@
-# BRIO Mouse
+# MouseBrainStudio
 
-**BRIO - Brain Research, Imaging and Observation.**
+**Brain Studio**
 Atlas Allen, images natives, recalage, tractographie et connectivité chez la souris.
 
 ## Installation Et Lancement
@@ -9,8 +9,8 @@ Prérequis : Git, Node.js **22.12+** avec npm et Python **3.12 en 64 bits**.
 Sur Mac Intel : macOS 15 minimum. Sous Linux : support `venv` et `libgomp1`.
 
 ```bash
-git clone https://github.com/IportM/brio-mouse.git
-cd brio-mouse/web
+git clone https://github.com/IportM/MouseBrainStudio.git
+cd MouseBrainStudio/web
 npx --yes pnpm@10 install
 npx --yes pnpm@10 run setup
 npx --yes pnpm@10 run dev --host 127.0.0.1 --port 5173
@@ -32,4 +32,4 @@ retrouver leurs données. Inutile de renommer un ancien dossier GameBrain.
 - [Audits, performances et historique](docs/README.md)
 
 Les meshes et epochs de dissection s'utilisent dans l'application indépendante
-[BRIO Dissection](https://github.com/IportM/brio-dissection).
+[BraDIPhoStudio](https://github.com/IportM/BraDIPhoStudio).

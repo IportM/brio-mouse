@@ -13,7 +13,7 @@ space, connectivity library, imports and caches. Stop and Delete all
 operate on that workspace only. An idle runtime is closed after 30 minutes without
 requests or jobs; its files remain available. At most 16 runtimes are resident.
 
-Allen resources are shared read-only. BRIO Dissection owns the separate mesh application.
+Allen resources are shared read-only. BraDIPhoStudio owns the separate mesh application.
 Legacy `registration/imports`, connectivity and `Mesh` data are preserved, but never
 assigned automatically to a visitor. Mouse's Delete all never deletes Mesh data. An administrator
 must explicitly migrate old data to its owner's workspace, with the server stopped.
@@ -180,7 +180,7 @@ cross-volume relocation must be performed separately, with the server stopped.
 Windows workspaces use a maximum 70-character session root. Scientific output directory
 arguments are checked against 160 characters and input/output file arguments against 220,
 leaving room for ANTs temporary folders and generated filenames. New technical IDs do not
-include image names. Mesh imports are handled in BRIO Dissection, not this server.
+include image names. Mesh imports are handled in BraDIPhoStudio, not this server.
 No registry change, junction alias or global long-path assumption is required.
 
 If the checkout is too deep, set `GAMEBRAIN_DATA_DIR` to a short private directory outside

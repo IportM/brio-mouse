@@ -106,6 +106,7 @@ import {
 } from "./detailedAnnotations";
 
 const AtlasScene = lazy(() => import("./AtlasScene"));
+const DukeViewer = lazy(() => import("./DukeViewer"));
 const NativeViewer = lazy(() => import("./NativeViewer"));
 const MAJOR_REGION_IDS = new Set(REGIONS.map((region) => region.id));
 const SUBJECT_VOLUME_CENTER_MM: [number, number, number] = [0, 0, 0];
@@ -275,6 +276,7 @@ export default function App() {
   const [connectivityState, setConnectivityState] =
     useState<ConnectivityState>(INITIAL_CONNECTIVITY_STATE);
   const [viewerSource, setViewerSource] = useSpaceSetting<ViewerSource>("viewerSource", defaultSpaceSource);
+  const [dukeActive, setDukeActive] = useState(false);
   const experimentExplorerActive = experimentExplorerEnabled && viewerSource === "allen";
 
   useEffect(() => {
@@ -2029,26 +2031,29 @@ export default function App() {
         <GuidedHelp />
         <div className="title-block">
           <p className="eyebrow">
-            {viewerSource === "subject" ? t("Image NIfTI importée") : t(`Allen Mouse Brain Atlas / ${sliceResolution} um`)}
+            {dukeActive ? "Duke Mouse Brain Atlas / 25 µm" : viewerSource === "subject" ? t("Image NIfTI importée") : t(`Allen Mouse Brain Atlas / ${sliceResolution} um`)}
           </p>
-          <h1 title="Brain Research, Imaging and Observation">BRIO Mouse</h1>
+          <h1 title="Brain Studio">MouseBrainStudio</h1>
         </div>
         </div>
         <div className="topbar-actions">
-          {registrationState.hasViewerAssets && (
+          {(
             <div className="source-selector" role="group" aria-label={t("Image affichée")}>
               <button
-                aria-pressed={viewerSource === "allen"}
-                className={viewerSource === "allen" ? "is-active" : undefined}
-                onClick={() => setViewerSource("allen")}
+                aria-pressed={!dukeActive && viewerSource === "allen"}
+                className={!dukeActive && viewerSource === "allen" ? "is-active" : undefined}
+                onClick={() => { setDukeActive(false); setViewerSource("allen"); }}
                 type="button"
               >{t("Allen")}</button>
+              <button type="button" aria-pressed={dukeActive} className={dukeActive ? "is-active" : undefined}
+                onClick={() => setDukeActive(true)}>Duke</button>
               {registrationState.hasViewerAssets && <button
                 data-tour="native-view"
-                aria-pressed={viewerSource === "subject"}
-                className={viewerSource === "subject" ? "is-active" : undefined}
+                aria-pressed={!dukeActive && viewerSource === "subject"}
+                className={!dukeActive && viewerSource === "subject" ? "is-active" : undefined}
                 onClick={() => {
                   setSlice3DMode("none");
+                  setDukeActive(false);
                   setViewerSource("subject");
                 }}
                 type="button"
@@ -2058,6 +2063,8 @@ export default function App() {
           <button
             data-tour="connectivity-entry"
             className={`global-reset-button connectivity-button${connectivityVisible ? " is-active" : ""}`}
+            disabled={dukeActive}
+            title={dukeActive ? "Allen connectivity requires a validated transform into Duke space." : undefined}
             type="button"
             onClick={() => setConnectivityOpen(true)}
           >{t("Connectivité")}</button>
@@ -2757,7 +2764,8 @@ export default function App() {
           </section>
         </div>
       )}
-      {viewerSource === "subject" && registrationState.viewerManifest?.native
+      {dukeActive ? <Suspense fallback={<p role="status">Loading Duke atlas...</p>}><DukeViewer resetRevision={sceneResetKey} /></Suspense>
+        : viewerSource === "subject" && registrationState.viewerManifest?.native
         ? <Suspense fallback={<p role="status">Loading image…</p>}>
           <NativeViewer key={`${registrationState.finishedAt}:${registrationState.viewerManifest.native.fa?.version ?? ""}`} manifest={registrationState.viewerManifest}
             connectivityControls={subjectAnnotationsAvailable ? renderSliceToolbar(true) : undefined}
@@ -3190,12 +3198,12 @@ export default function App() {
           </div>
         </section>
       </Workspace>}
-      <RegionTooltip
+      {!dukeActive && <RegionTooltip
         name={hoveredExperiment
           ? `Experiment #${hoveredExperiment.id} / ${hoveredExperiment.primaryStructure.name || hoveredExperiment.primaryStructure.acronym}`
           : tooltipRegion?.name ?? null}
         acronym={hoveredExperiment ? undefined : tooltipRegion?.acronym}
-      />
+      />}
     </main>
   );
 }

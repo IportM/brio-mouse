@@ -37,6 +37,7 @@ import { LayeredAtlasRenderer } from "./SceneSupport";
 import { CUT_SURFACE_STENCIL } from "./cutSurfaceMask";
 import { nativeConnectivityMatchesGrid, nativeConnectivityMatrix, type NativeConnectivity } from "./nativeConnectivity";
 import "./nativeViewer.css";
+import type { ReferenceAtlasAssets } from "./referenceAtlas";
 
 type Grid = NonNullable<ImportedManifest["native"]>;
 type Plane = "coronal" | "sagittal" | "axial";
@@ -104,6 +105,7 @@ function SignalEnvelope({ scene, opacity, surface, clipping }: { scene: Group; o
 }
 
 type NativeViewerProps = {
+  referenceAssets?: ReferenceAtlasAssets; referenceNotice?: ReactNode;
   connectivity?: NativeConnectivity; connectivityControls?: ReactNode;
   connectivityVisible?: boolean; onConnectivityVisibleChange?: (visible: boolean) => void;
   cameraViews: { current: CameraViewStore }; cameraResetRevision: number; workspaceResetRevision: number; onCenterCamera: () => void;
@@ -127,7 +129,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
   regionSidebar, selections, previewRegionId, wholeBrainVisible, isolatedRegions, persistentRegionIds, availableRegionIds, previewHemisphere, bilateralSelection, onHemispheresReady,
   onHoverRegion, onSelectRegion, onInspectRegion, cameraViews, cameraResetRevision, workspaceResetRevision, onCenterCamera,
   annotationsVisible, onAnnotationsVisibleChange, sidebarCollapsed, onSidebarCollapsedChange, envelopeOpacity, onEnvelopeOpacityChange,
-  slice3DMode, onSlice3DModeChange, clipDirection, onClipDirectionChange, plane, onPlaneChange, indexes, onIndexChange, connectivity, connectivityControls, connectivityVisible, onConnectivityVisibleChange }: NativeViewerProps) {
+  slice3DMode, onSlice3DModeChange, clipDirection, onClipDirectionChange, plane, onPlaneChange, indexes, onIndexChange, connectivity, connectivityControls, connectivityVisible, onConnectivityVisibleChange, referenceAssets, referenceNotice }: NativeViewerProps) {
   const grid = manifest.native!;
   const connectivityCompatible = connectivity ? nativeConnectivityMatchesGrid(connectivity.manifest, grid) : false;
   const connectivityKey = connectivityCompatible ? `${connectivity?.projectionUrl ?? ""}|${connectivity?.injectionUrl ?? ""}` : "";
@@ -181,12 +183,12 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
   const [readyPreviewId, setReadyPreviewId] = useState<number | null>(null);
   useEffect(() => {
     if (previewRegionId === null || checkingRegistration) { setReadyPreviewId(null); return; }
-    const delay = regionHoverDelay(nativeRegionMeshUrl(previewRegionId, registrationRevision, previewSide));
+    const delay = regionHoverDelay(referenceAssets?.regionMesh(previewRegionId, previewSide) ?? nativeRegionMeshUrl(previewRegionId, registrationRevision, previewSide));
     if (!delay) { setReadyPreviewId(previewRegionId); return; }
     setReadyPreviewId(null);
     const timer = globalThis.setTimeout(() => setReadyPreviewId(previewRegionId), delay);
     return () => globalThis.clearTimeout(timer);
-  }, [previewRegionId, previewSide, checkingRegistration, registrationRevision]);
+  }, [previewRegionId, previewSide, checkingRegistration, registrationRevision, referenceAssets]);
   const regions3D = useMemo(() => {
     const entries = new Map<string, SelectedRegion>();
     const add = (entry: SelectedRegion) => { if (availableIds.has(entry.id)) entries.set(regionSelectionKey(entry), entry); };
@@ -216,23 +218,23 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
     const controller = new AbortController();
     setAtlas(null); setCheckingRegistration(false); setAtlasError("");
     if (registrationRevision) void (async () => {
-      const buffers = await Promise.all(["labels", "template"].map(async (kind) => {
-        const response = await fetch(`/api/allen-registration/viewer/native-${kind}.bin?v=${encodeURIComponent(registrationRevision)}`, { signal: controller.signal });
+      const buffers = await Promise.all((referenceAssets ? ["labels"] : ["labels", "template"]).map(async (kind) => {
+        const response = await fetch(referenceAssets?.labels ?? `/api/allen-registration/viewer/native-${kind}.bin?v=${encodeURIComponent(registrationRevision)}`, { signal: controller.signal });
         if (!response.ok) throw new Error("Native atlas inspection unavailable. Run the experimental FA registration again.");
         const bytes = await response.arrayBuffer();
         if (bytes.byteLength !== grid.shape.reduce((a, b) => a * b, 4)) throw new Error("Atlas does not match the native grid.");
         return bytes;
       }));
-      if (!controller.signal.aborted) setAtlas({ labels: new Uint32Array(buffers[0]), template: new Float32Array(buffers[1]) });
+      if (!controller.signal.aborted) setAtlas({ labels: new Uint32Array(buffers[0]), template: referenceAssets ? new Float32Array(0) : new Float32Array(buffers[1]) });
     })().catch((error) => { if (!controller.signal.aborted) setAtlasError(String(error)); });
     return () => controller.abort();
-  }, [registrationRevision, grid]);
+  }, [registrationRevision, grid, referenceAssets]);
   useEffect(() => {
     const controller = new AbortController();
     setHemispheres(null); setHemisphereError("");
     if (registrationRevision) void (async () => {
       for (let attempt = 0; attempt < 30; attempt++) {
-        const response = await fetch("/api/allen-registration/hemispheres", { signal: controller.signal, cache: "no-store" });
+        const response = await fetch(referenceAssets?.hemispheres ?? "/api/allen-registration/hemispheres", { signal: controller.signal, cache: "no-store" });
         if (response.status === 503 && attempt < 29) {
           await response.text();
           await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 500));
@@ -249,7 +251,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
       if (!controller.signal.aborted) { setHemisphereError(error instanceof Error ? error.message : "Hemisphere projection unavailable."); onHemispheresReady(false); }
     });
     return () => controller.abort();
-  }, [registrationRevision, grid, onHemispheresReady]);
+  }, [registrationRevision, grid, onHemispheresReady, referenceAssets]);
   const displayedRegions = useMemo(() => annotationsVisible && !checkingRegistration && atlas ? { labels: atlas.labels, colors: regionColors } : undefined,
     [annotationsVisible, checkingRegistration, atlas, regionColors]);
   const atlasOverlay = useMemo(() => atlas && checkingRegistration
@@ -292,6 +294,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
   const hasVisibleTracts = tractograms.some((entry) => tractVisibility[entry.id] !== false);
   useEffect(() => {
     const controller = new AbortController();
+    if (referenceAssets) { setTractograms([]); return () => controller.abort(); }
     void fetch("/api/import/tractograms", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not load the tractogram list.");
@@ -303,10 +306,11 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
         }
       }).catch((error) => { if (!controller.signal.aborted) reportTractError("library", String(error)); });
     return () => controller.abort();
-  }, [tractRevision, revision, reportTractError]);
+  }, [tractRevision, revision, reportTractError, referenceAssets]);
   useEffect(() => {
     const controller = new AbortController();
     setRgbError("");
+    if (referenceAssets) { setRgb(null); return () => controller.abort(); }
     void (async () => {
       const response = await fetch("/api/import/rgb/status", { signal: controller.signal, cache: "no-store" });
       if (!response.ok) throw new Error("Could not check RGB availability.");
@@ -322,7 +326,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
       }
     })().catch((error) => { if (!controller.signal.aborted) setRgbError(error instanceof Error ? error.message : "RGB unavailable."); });
     return () => controller.abort();
-  }, [grid, rgbRevision, revision]);
+  }, [grid, rgbRevision, revision, referenceAssets]);
   const envelopeRequest = useRef<AbortController | null>(null);
   useEffect(() => () => envelopeRequest.current?.abort(), []);
   useEffect(() => () => { if (envelope) disposeEnvelope(envelope); }, [envelope]);
@@ -332,16 +336,18 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
     envelopeRequest.current = controller;
     setEnvelopePending(true); setEnvelopeError("");
     try {
-      const response = await fetch("/api/import/envelope", { method: "POST", signal: controller.signal });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || "Could not create signal envelope.");
+      if (!referenceAssets) {
+        const response = await fetch("/api/import/envelope", { method: "POST", signal: controller.signal });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Could not create signal envelope.");
+      }
       const cacheKey = encodeURIComponent(revision + ":v2");
-      const bytes = await fetch("/api/import/viewer/signal-envelope.glb?v=" + cacheKey, { signal: controller.signal });
+      const bytes = await fetch(referenceAssets?.surface ?? "/api/import/viewer/signal-envelope.glb?v=" + cacheKey, { signal: controller.signal });
       if (!bytes.ok) throw new Error("Could not load signal envelope.");
       const gltf = await new GLTFLoader().parseAsync(await bytes.arrayBuffer(), "");
       if (controller.signal.aborted) { disposeEnvelope(gltf.scene); return; }
       try {
-        const response = await fetch("/api/import/viewer/signal-envelope-mask.bin?v=" + cacheKey, { signal: controller.signal });
+        const response = await fetch(referenceAssets?.mask ?? "/api/import/viewer/signal-envelope-mask.bin?v=" + cacheKey, { signal: controller.signal });
         if (!response.ok) throw new Error("Could not load envelope support.");
         const mask = new Uint8Array(await response.arrayBuffer());
         if (mask.length !== grid.shape.reduce((a, b) => a * b, 1)) throw new Error("Envelope support does not match the native grid.");
@@ -359,7 +365,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
     } catch (failure) {
       if (!controller.signal.aborted) setEnvelopeError(failure instanceof Error ? failure.message : "Envelope unavailable.");
     } finally { if (!controller.signal.aborted) setEnvelopePending(false); }
-  }, [envelopePending, grid, revision, onSlice3DModeChange]);
+  }, [envelopePending, grid, revision, onSlice3DModeChange, referenceAssets]);
   const initialEnvelopeRequested = useRef(false);
   useEffect(() => {
     if (!volume || initialEnvelopeRequested.current) return;
@@ -374,7 +380,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
   const changeIndex = (value: number) => onIndexChange(Math.max(0, Math.min(count - 1, value)));
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/import/viewer/native-volume.bin?v=" + encodeURIComponent(revision), { signal: controller.signal })
+    fetch(referenceAssets?.volume ?? "/api/import/viewer/native-volume.bin?v=" + encodeURIComponent(revision), { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not load the native volume.");
         const bytes = await response.arrayBuffer();
@@ -382,7 +388,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
         if (!controller.signal.aborted) setVolume(new Float32Array(bytes));
       }).catch((failure) => { if (!controller.signal.aborted) setError(String(failure)); });
     return () => controller.abort();
-  }, [grid, revision]);
+  }, [grid, revision, referenceAssets]);
   const canvases = useMemo(() => volume ? Object.fromEntries((Object.keys(axes) as Plane[]).map((p) =>
     [p, sliceCanvas(volume, grid, p, indexes[p], window[0], window[1], { rgb: displayRgb ? rgb ?? undefined : undefined, regions: displayedRegions, overlay: atlasOverlay, selection, connectivity: signalLayers })])) as Record<Plane, HTMLCanvasElement> : null,
   [volume, grid, indexes, window, rgb, displayRgb, displayedRegions, atlasOverlay, selection, signalLayers]);
@@ -458,7 +464,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
               opacityVisible={Boolean(envelope && (renderMode === "inspection" || surfaceMode === "clip" || hasVisibleTracts || regions3D.length > 0))} />
             {envelopePending && <p className="native-surface-status" role="status">Preparing surface…</p>}
             {Object.entries(tractErrors).map(([id, message]) => <p key={id} role="alert" className="native-envelope-error">{message}</p>)}
-            <ViewerAdvancedControls>
+            {!referenceAssets && <ViewerAdvancedControls>
               <div className="native-inspection">
                 <label title="Display-only envelope, not a validated brain mask."><input type="checkbox" checked={renderMode === "inspection"} disabled={!envelope}
                   onChange={(event) => setRenderMode(event.currentTarget.checked ? "inspection" : "surface")} />Inspect signal envelope</label>
@@ -467,8 +473,9 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
                   {envelope && <label><input type="checkbox" checked={envelopeVisible} onChange={(event) => setEnvelopeVisible(event.currentTarget.checked)} />Signal envelope</label>}
                 </>}
               </div>
-            </ViewerAdvancedControls>
+            </ViewerAdvancedControls>}
             {envelopeError && <p className="native-envelope-error" role="alert">{envelopeError}</p>}
+            {referenceNotice}
             {registrationRevision && regionSidebar}
           </div>}
         </aside>
@@ -541,7 +548,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
             streamlineMask={tractRegionFilter ? tractRegionMatches.get(entry.id)?.mask ?? null : undefined} />)}
           {atlas && !checkingRegistration && regions3D.map((entry) => <NativeSelectedRegion key={regionSelectionKey(entry)} id={entry.id} hemisphere={entry.hemisphere}
             highlighted={highlightedKeys.has(regionSelectionKey(entry))} color={regionColors.get(entry.id) ?? "#a2aaa5"}
-            revision={registrationRevision} clipping={clipping} onStatus={reportRegionStatus} />)}
+            revision={registrationRevision} clipping={clipping} onStatus={reportRegionStatus} referenceAssets={referenceAssets} />)}
           {!isolatedRegions && surfaceSlice && <SlicePlane canvas={surfaceSlice} grid={grid} plane={plane} index={index} center={center} clipping={clipping} masked />}
           {!isolatedRegions && renderMode === "inspection" && planesVisible && (Object.keys(axes) as Plane[]).map((p) => <SlicePlane key={p} canvas={canvases[p]} grid={grid} plane={p} index={indexes[p]} center={center} />)}
           </group>
@@ -563,7 +570,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
         </div>
         </div>
       </section>
-      <section className="native-slices" aria-label="Native image slices">
+      <section className="native-slices" aria-label={referenceAssets ? "Reference atlas slices" : "Native image slices"}>
         <header><strong title={`${name}\nNative space: ${grid.shape.join(" × ")}\n${grid.spacing_mm.map((s) => (s * 1000).toFixed(1)).join(" × ")} µm`}>{name}</strong>
           {grid.assumed_mm && <details className="native-unit-notice">
             <summary aria-label="Spatial units warning" title="Units unspecified in NIfTI: assuming millimetres."><TriangleAlert size={15} aria-hidden="true" /></summary>
@@ -578,7 +585,7 @@ export default function NativeViewer({ manifest, revision, name, rgbRevision, tr
             <option value="reference">{grid.fa ? "FA" : grid.image_kind === "rgb" ? "RGB intensity (display only)" : "Reference image"}</option>
             <option value="rgb">RGB</option>
           </select></label> : undefined}>
-          {atlas && <button type="button" data-tour="check-registration" className={`comparison-toggle${checkingRegistration ? " is-active" : ""}`}
+          {atlas && !referenceAssets && <button type="button" data-tour="check-registration" className={`comparison-toggle${checkingRegistration ? " is-active" : ""}`}
             aria-pressed={checkingRegistration} onClick={() => setCheckingRegistration((value) => !value)}>
             {checkingRegistration ? "Close registration check" : "Check registration"}
           </button>}

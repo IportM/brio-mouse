@@ -67,11 +67,17 @@ export function createProductionServer(projectRoot: string, providedApi?: Applic
     if (request.method !== "GET" && request.method !== "HEAD") { response.setHeader("Allow", "GET, HEAD"); fail(405, "Method not allowed."); return; }
     if (path === "/") path = "/index.html";
     if (path === "/favicon.ico" && !existsSync(resolve(dist, "favicon.ico"))) { response.statusCode = 204; response.end(); return; }
-    if (path !== "/index.html" && path !== "/favicon.ico" && !path.startsWith("/assets/") && !path.startsWith("/atlas/")) { fail(404, "Resource unavailable."); return; }
+    const duke = path.startsWith("/duke/");
+    if (path !== "/index.html" && path !== "/favicon.ico" && !path.startsWith("/assets/") && !path.startsWith("/atlas/") && !duke) { fail(404, "Resource unavailable."); return; }
     const type = contentTypes[extname(path).toLowerCase()];
     if (!type) { fail(404, "Resource unavailable."); return; }
     try {
-      const file = realpathSync(resolve(dist, "." + path)), child = relative(realDist, file);
+      // Prepared reference assets are read-only and can be installed after a build.
+      // Original 15 um sources remain outside this public directory.
+      const directory = duke ? resolve(root, "web/public/duke") : dist;
+      if (duke && lstatSync(directory).isSymbolicLink()) { fail(404, "Resource unavailable."); return; }
+      const boundary = duke ? realpathSync(directory) : realDist;
+      const file = realpathSync(resolve(directory, "." + (duke ? path.slice(5) : path))), child = relative(boundary, file);
       if (isAbsolute(child) || child === ".." || child.startsWith(`..${sep}`) || !statSync(file).isFile()) { fail(404, "Resource unavailable."); return; }
       const size = statSync(file).size;
       let start = 0, end = size - 1;
@@ -136,7 +142,7 @@ async function main() {
   try {
     await new Promise<void>((done, fail) => { application.server.once("error", fail); application.server.listen(port, host, done); });
   } catch (error) { await application.close(); throw error; }
-  console.log(origin ? `BRIO Mouse public (HTTPS proxy only): ${origin}` : `BRIO Mouse production (local only): http://${host}:${port}/`);
+  console.log(origin ? `MouseBrainStudio public (HTTPS proxy only): ${origin}` : `MouseBrainStudio production (local only): http://${host}:${port}/`);
   console.log(accessPassword === undefined ? "Access password: disabled (local testing only)." : "Access password: enabled.");
   const shutdown = () => { void application.close().then(() => process.exit(0)).catch((error) => { console.error(error.message); process.exit(1); }); };
   process.once("SIGINT", shutdown); process.once("SIGTERM", shutdown);

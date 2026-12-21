@@ -30,5 +30,5 @@ les transformations et les unités. Les dépendances de maintenance sont sépar�
 du `setup` utilisé par le site.
 
 Les scripts de téléchargement, préparation et publication BraDiPho sont dans
-[BRIO Dissection](https://github.com/IportM/brio-dissection/tree/main/docs), même
-si les archives existantes restent hébergées dans les releases de BRIO Mouse.
+[BraDIPhoStudio](https://github.com/IportM/BraDIPhoStudio/tree/main/docs), même
+si les archives existantes restent hébergées dans les releases de MouseBrainStudio.

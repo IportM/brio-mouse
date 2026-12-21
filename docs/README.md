@@ -1,4 +1,6 @@
-# Documentation BRIO Mouse
+# Documentation MouseBrainStudio
+
+- [Duke : préparation, droits et validation](duke.md)
 
 - [Installation et Python](setup.md)
 - [Architecture, développement et tests](development.md)
@@ -15,4 +17,4 @@
 Ces notes ne remplacent pas les guides actuels. Aucun élément de l'audit n'a été supprimé.
 
 Les meshes de dissection, leurs epochs, annotations et faisceaux appartiennent à
-[BRIO Dissection](https://github.com/IportM/brio-dissection).
+[BraDIPhoStudio](https://github.com/IportM/BraDIPhoStudio).

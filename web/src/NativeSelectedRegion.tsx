@@ -7,6 +7,7 @@ import { markRegionMeshReady, prepareRegionGeometry } from "./regionMeshPerforma
 import { nativeRegionMeshUrl } from "./viewerUrls";
 import { regionSelectionKey, type Hemisphere } from "./regionSelection";
 import { regionClippingPlanes } from "./sceneGeometry";
+import type { ReferenceAtlasAssets } from "./referenceAtlas";
 
 function dispose(scene: Group) {
   scene.traverse((object) => {
@@ -16,27 +17,29 @@ function dispose(scene: Group) {
   });
 }
 
-export default function NativeSelectedRegion({ id, color, revision, clipping, onStatus, hemisphere = "both", highlighted = true }: {
+export default function NativeSelectedRegion({ id, color, revision, clipping, onStatus, hemisphere = "both", highlighted = true, referenceAssets }: {
   id: number; color: string; revision: string; clipping: Plane | null;
   hemisphere?: Hemisphere; highlighted?: boolean;
   onStatus: (key: string, message: string) => void;
+  referenceAssets?: ReferenceAtlasAssets;
 }) {
   const [loaded, setLoaded] = useState<{ scene: Group; matrix: Matrix4; key: string } | null>(null);
   const invalidate = useThree((state) => state.invalidate);
   const selectionKey = regionSelectionKey({ id, detailed: true, hemisphere });
-  const key = `${revision}:${selectionKey}`;
+  const meshUrl = referenceAssets?.regionMesh(id, hemisphere) ?? nativeRegionMeshUrl(id, revision, hemisphere);
+  const key = `${revision}:${selectionKey}:${meshUrl}`;
   useEffect(() => {
     const controller = new AbortController();
     let scene: Group | null = null;
     onStatus(selectionKey, "Loading region...");
     void (async () => {
       const [metadata, response] = await Promise.all([
-        fetch("/api/allen-registration/native-geometry", { signal: controller.signal, cache: "no-store" }),
-        fetch(nativeRegionMeshUrl(id, revision, hemisphere), { signal: controller.signal }),
+        referenceAssets ? Promise.resolve(null) : fetch("/api/allen-registration/native-geometry", { signal: controller.signal, cache: "no-store" }),
+        fetch(meshUrl, { signal: controller.signal }),
       ]);
-      if (!metadata.ok || !response.ok) throw new Error("Could not load the selected region.");
-      const geometry = await metadata.json();
-      const matrix = new Matrix4().set(...nativeRegionMatrix(geometry.direction) as Parameters<Matrix4["set"]>);
+      if ((metadata && !metadata.ok) || !response.ok) throw new Error("Could not load the selected region.");
+      const geometry = metadata ? await metadata.json() : null;
+      const matrix = geometry ? new Matrix4().set(...nativeRegionMatrix(geometry.direction) as Parameters<Matrix4["set"]>) : new Matrix4();
       const result = await new GLTFLoader().parseAsync(await response.arrayBuffer(), "");
       scene = result.scene;
       if (controller.signal.aborted) { dispose(scene); scene = null; return; }
@@ -49,11 +52,11 @@ export default function NativeSelectedRegion({ id, color, revision, clipping, on
         object.userData.nativeHemisphere = hemisphere;
       });
       setLoaded({ scene, matrix, key });
-      markRegionMeshReady(nativeRegionMeshUrl(id, revision, hemisphere));
+      markRegionMeshReady(meshUrl);
       onStatus(selectionKey, "");
     })().catch((error) => { if (!controller.signal.aborted) onStatus(selectionKey, error instanceof Error ? error.message : "Region unavailable."); });
     return () => { controller.abort(); if (scene) dispose(scene); };
-  }, [id, revision, key, hemisphere, selectionKey, onStatus]);
+  }, [id, revision, key, hemisphere, selectionKey, onStatus, referenceAssets, meshUrl]);
   useEffect(() => {
     loaded?.scene.traverse((object) => {
       if (object instanceof Mesh) {
